@@ -1,0 +1,838 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Football Time - Since Last Wrapped</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            color: #fff;
+            line-height: 1.4;
+            background: linear-gradient(135deg, #1a472a, #2d5a3d)
+        }
+        .container { max-width: 1200px; margin: auto; padding: 20px }
+        .hero {
+            text-align: center;
+            padding: 20px;
+            background: rgba(255, 255, 255, .1);
+            border-radius: 15px;
+            margin-bottom: 15px;
+            backdrop-filter: blur(8px)
+        }
+        .hero h1 {
+            font-size: 2.8rem;
+            font-weight: 900;
+            background: linear-gradient(45deg, #fff, #f0f0f0);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent
+        }
+        .hero .subtitle { margin-top: 8px; opacity: .9; font-size: 1.1rem }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 10px;
+            margin-bottom: 15px
+        }
+        .stat-card {
+            background: rgba(255, 255, 255, .15);
+            padding: 14px;
+            border-radius: 10px;
+            text-align: center;
+            backdrop-filter: blur(6px)
+        }
+        .stat-number { font-size: 1.8rem; font-weight: 900 }
+        .stat-label { margin-top: 2px; font-size: .8rem; opacity: .8 }
+        .section { margin-bottom: 18px; page-break-inside: avoid }
+        .section-title { text-align: center; font-size: 1.55rem; margin-bottom: 10px }
+        .cards-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+            gap: 10px
+        }
+        .card {
+            background: rgba(255, 255, 255, .1);
+            padding: 12px;
+            border-radius: 10px;
+            backdrop-filter: blur(6px);
+            page-break-inside: avoid
+        }
+        .card h3 { margin-bottom: 8px; font-size: 1.05rem }
+        .user-row { display: flex; justify-content: space-between; margin-bottom: 5px; font-size: .85rem }
+        .message-item {
+            background: rgba(255, 255, 255, .05);
+            padding: 8px;
+            border-radius: 8px;
+            margin-bottom: 6px
+        }
+        .message-author { font-weight: 600; margin-bottom: 3px; font-size: .82rem }
+        .message-text { font-size: .78rem; opacity: .9 }
+        .reaction-badges { margin-top: 3px; font-size: .75rem; opacity: .8 }
+        .award-card {
+            text-align: center;
+            padding: 12px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 10px;
+        }
+        .award-card .emoji { font-size: 1.8rem }
+        .award-card .label { font-size: .72rem; opacity: .8; margin: 4px 0 }
+        .award-card .winner { font-size: .85rem; font-weight: 600 }
+        .award-card .stat { font-size: .7rem; opacity: .7 }
+        .filter-btn {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: #fff;
+            padding: 6px 12px;
+            margin: 2px;
+            border-radius: 15px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            transition: background 0.2s;
+        }
+        .filter-btn:hover { background: rgba(255,255,255,0.3) }
+        .filter-btn.active { background: rgba(255,255,255,0.4); font-weight: 600 }
+        .filter-select {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: #fff;
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            cursor: pointer;
+        }
+        .filter-select option { background: #2d5a3d; color: #fff }
+        .photos-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+        @media (max-width: 500px) {
+            .photos-grid { grid-template-columns: 1fr; }
+        }
+        .photo-card {
+            background: rgba(255, 255, 255, .1);
+            border-radius: 12px;
+            overflow: hidden;
+            backdrop-filter: blur(6px);
+        }
+        .photo-placeholder {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 1;
+            background: rgba(0,0,0,0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .photo-img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .photo-fallback {
+            display: none;
+            font-size: 3rem;
+            opacity: 0.5;
+            align-items: center;
+            justify-content: center;
+        }
+        .photo-info {
+            padding: 10px;
+        }
+        .photo-author {
+            font-weight: 600;
+            font-size: 0.85rem;
+            margin-bottom: 4px;
+        }
+        .photo-reactions {
+            font-size: 0.8rem;
+            opacity: 0.9;
+        }
+        .photo-date {
+            font-size: 0.7rem;
+            opacity: 0.7;
+            margin-top: 4px;
+        }
+        .print-header { display: none }
+        @media print {
+            .hero { display: none !important }
+            body { background: #fff; color: #000 }
+            .print-header {
+                display: block;
+                text-align: center; padding: 18px; background: #fff; color: #000;
+                border-bottom: 3px solid #000; margin-bottom: 14px
+            }
+            .container, .card, .stat-card, .award-card {
+                background: #fff !important; border: none !important;
+                box-shadow: none !important; backdrop-filter: none !important
+            }
+            .filter-btn, .filter-select, .chart-controls { display: none !important }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+
+        <div class="print-header">
+            <h1>Football Time Update</h1>
+            <div class="subtitle">Since Last Wrapped (2025-08-07)</div>
+        </div>
+
+        <div class="hero">
+            <h1>Football Time Update</h1>
+            <div class="subtitle">Since Last Wrapped (2025-08-07)</div>
+        </div>
+
+        
+
+        <!-- Era Summary Stats -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-number">181</div>
+                <div class="stat-label">Days Since Last Wrapped</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number">3,699</div>
+                <div class="stat-label">Messages</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number">20.4</div>
+                <div class="stat-label">Msgs/Day (was 13.9)</div>
+            </div>
+        </div>
+
+        <!-- Post-Season Awards -->
+        <div class="section">
+            <h2 class="section-title">Post-Season Awards</h2>
+            <div class="cards-grid" style="grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));">
+                
+                <div class="award-card" style="background:rgba(46,204,113,0.3)">
+                    <div class="emoji">📈</div>
+                    <div class="label">Most Improved</div>
+                    <div class="winner">Sam</div>
+                    <div class="stat">+1089.3%</div>
+                </div>
+                
+                
+                <div class="award-card" style="background:rgba(231,76,60,0.3)">
+                    <div class="emoji">📉</div>
+                    <div class="label">Falling Off</div>
+                    <div class="winner">Davis</div>
+                    <div class="stat">-17.8%</div>
+                </div>
+                
+                
+                <div class="award-card" style="background:rgba(241,196,15,0.3)">
+                    <div class="emoji">🏆</div>
+                    <div class="label">Walter Payton</div>
+                    <div class="winner">Brett</div>
+                    <div class="stat">71 ❤️👍</div>
+                </div>
+                
+                
+                <div class="award-card" style="background:rgba(231,76,60,0.25)">
+                    <div class="emoji">👎</div>
+                    <div class="label">Chief Hater</div>
+                    <div class="winner">Jack</div>
+                    <div class="stat">16 dislikes</div>
+                </div>
+                
+                
+                <div class="award-card" style="background:rgba(52,152,219,0.3)">
+                    <div class="emoji">🏈</div>
+                    <div class="label">Sunday Scaries</div>
+                    <div class="winner">Brett</div>
+                    <div class="stat">233 Sun msgs</div>
+                </div>
+                
+                
+                <div class="award-card" style="background:rgba(230,126,34,0.3)">
+                    <div class="emoji">🔥</div>
+                    <div class="label">Rapid Fire</div>
+                    <div class="winner">Tommy</div>
+                    <div class="stat">48 in one day</div>
+                </div>
+                
+                
+                <div class="award-card" style="background:rgba(149,165,166,0.3)">
+                    <div class="emoji">👻</div>
+                    <div class="label">Ghost Award</div>
+                    <div class="winner">Yusuf</div>
+                    <div class="stat">29.3 day vanish</div>
+                </div>
+                
+                
+                <div class="award-card" style="background:rgba(231,76,60,0.25)">
+                    <div class="emoji">🔥</div>
+                    <div class="label">Hot Streak</div>
+                    <div class="winner">Brett</div>
+                    <div class="stat">116 in best week</div>
+                </div>
+                
+                
+                <div class="award-card" style="background:rgba(155,89,182,0.3)">
+                    <div class="emoji">📚</div>
+                    <div class="label">Novelist</div>
+                    <div class="winner">Drew</div>
+                    <div class="stat">76.7 avg chars</div>
+                </div>
+                
+                
+                <div class="award-card" style="background:rgba(155,89,182,0.2)">
+                    <div class="emoji">💬</div>
+                    <div class="label">One-Liner</div>
+                    <div class="winner">Yusuf</div>
+                    <div class="stat">24.4 avg chars</div>
+                </div>
+                
+                
+                <div class="award-card" style="background:rgba(241,196,15,0.25)">
+                    <div class="emoji">😂</div>
+                    <div class="label">Emoji Overload</div>
+                    <div class="winner">Ryan</div>
+                    <div class="stat">0.31 avg/msg</div>
+                </div>
+                
+                
+                <div class="award-card" style="background:rgba(46,204,113,0.25)">
+                    <div class="emoji">⚡</div>
+                    <div class="label">Reply Guy</div>
+                    <div class="winner">Brett</div>
+                    <div class="stat">216.1s avg reply</div>
+                </div>
+                
+                
+                <div class="award-card" style="background:rgba(155,89,182,0.3)">
+                    <div class="emoji">🦉</div>
+                    <div class="label">Weekend Warrior</div>
+                    <div class="winner">Andrew</div>
+                    <div class="stat">19 late msgs</div>
+                </div>
+                
+            </div>
+        </div>
+
+        <!-- Rise & Fall -->
+        <div class="section">
+            <h2 class="section-title">Rise & Fall</h2>
+            <div class="cards-grid">
+                <div class="card">
+                    <h3 style="color:#2ecc71">📈 Rising Stars</h3>
+                    
+                    <div class="user-row">
+                        <span>Sam</span>
+                        <span style="color:#2ecc71">+1089.3%</span>
+                    </div>
+                    
+                    <div class="user-row">
+                        <span>Ari</span>
+                        <span style="color:#2ecc71">+719.9%</span>
+                    </div>
+                    
+                    <div class="user-row">
+                        <span>Andrew</span>
+                        <span style="color:#2ecc71">+125.1%</span>
+                    </div>
+                    
+                    <div class="user-row">
+                        <span>Brett</span>
+                        <span style="color:#2ecc71">+115.6%</span>
+                    </div>
+                    
+                    <div class="user-row">
+                        <span>Tyler</span>
+                        <span style="color:#2ecc71">+78.2%</span>
+                    </div>
+                    
+                </div>
+                <div class="card">
+                    <h3 style="color:#e74c3c">📉 Falling Off</h3>
+                    
+                    <div class="user-row">
+                        <span>Davis</span>
+                        <span style="color:#e74c3c">-17.8%</span>
+                    </div>
+                    
+                    <div class="user-row">
+                        <span>Tommy</span>
+                        <span style="color:#e74c3c">-15.0%</span>
+                    </div>
+                    
+                </div>
+                <div class="card">
+                    <h3>📊 Activity (msgs/day)</h3>
+                    
+                    <div class="user-row" style="font-size:.75rem">
+                        <span>Sam</span>
+                        <span>0.12 → 1.46</span>
+                    </div>
+                    
+                    <div class="user-row" style="font-size:.75rem">
+                        <span>Ari</span>
+                        <span>0.0 → 0.04</span>
+                    </div>
+                    
+                    <div class="user-row" style="font-size:.75rem">
+                        <span>Andrew</span>
+                        <span>1.48 → 3.33</span>
+                    </div>
+                    
+                    <div class="user-row" style="font-size:.75rem">
+                        <span>Brett</span>
+                        <span>2.12 → 4.57</span>
+                    </div>
+                    
+                    <div class="user-row" style="font-size:.75rem">
+                        <span>Tyler</span>
+                        <span>0.23 → 0.41</span>
+                    </div>
+                    
+                    <div class="user-row" style="font-size:.75rem">
+                        <span>Drew</span>
+                        <span>0.35 → 0.61</span>
+                    </div>
+                    
+                    <div class="user-row" style="font-size:.75rem">
+                        <span>Bamise</span>
+                        <span>0.95 → 1.63</span>
+                    </div>
+                    
+                    <div class="user-row" style="font-size:.75rem">
+                        <span>Collin</span>
+                        <span>0.67 → 0.96</span>
+                    </div>
+                    
+                    <div class="user-row" style="font-size:.75rem">
+                        <span>Jack</span>
+                        <span>0.8 → 1.14</span>
+                    </div>
+                    
+                    <div class="user-row" style="font-size:.75rem">
+                        <span>Ryan</span>
+                        <span>0.92 → 1.01</span>
+                    </div>
+                    
+                </div>
+            </div>
+        </div>
+        
+
+        <!-- Hall of Fame -->
+        <div class="section">
+            <h2 class="section-title">Hall of Fame</h2>
+            <div class="cards-grid">
+                
+                <div class="message-item">
+                    <div class="message-author">Jack</div>
+                    <div class="message-text">I had a really excellent time this weekend guys, thanks everyone for being so cool and nice. Also thank you Tangmi and Brett for hosting us. We should...</div>
+                    <div class="reaction-badges">
+                        
+                        ⚡1
+                        
+                        ❤️6
+                        
+                    </div>
+                </div>
+                
+                <div class="message-item">
+                    <div class="message-author">Davis</div>
+                    <div class="message-text">I live on the third floor tyler idk if it’ll kill me but I can damn sure try</div>
+                    <div class="reaction-badges">
+                        
+                        👎1
+                        
+                        ⚡1
+                        
+                        😂4
+                        
+                    </div>
+                </div>
+                
+                <div class="message-item">
+                    <div class="message-author">Andrew</div>
+                    <div class="message-text">I actually was pulling a rocket on Halloween and about to get her back to mine and a fucking dude on the knicks starts texting her and she’s like I go...</div>
+                    <div class="reaction-badges">
+                        
+                        😂5
+                        
+                        ❤️1
+                        
+                    </div>
+                </div>
+                
+            </div>
+        </div>
+
+        <!-- Top Photos -->
+        
+        <div class="section">
+            <h2 class="section-title">Most Loved Photos</h2>
+            <div class="photos-grid">
+                
+                <div class="photo-card">
+                    <div class="photo-placeholder">
+                        <img src="1032/23254.jpeg" alt="Photo by Tyler" class="photo-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                        <div class="photo-fallback">📷</div>
+                    </div>
+                    <div class="photo-info">
+                        <div class="photo-author">Tyler</div>
+                        <div class="photo-reactions">
+                            
+                            ❤️8
+                            
+                        </div>
+                        <div class="photo-date">Oct 30, 2025</div>
+                    </div>
+                </div>
+                
+                <div class="photo-card">
+                    <div class="photo-placeholder">
+                        <img src="1032/24059.jpeg" alt="Photo by Brett" class="photo-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                        <div class="photo-fallback">📷</div>
+                    </div>
+                    <div class="photo-info">
+                        <div class="photo-author">Brett</div>
+                        <div class="photo-reactions">
+                            
+                            ❤️8
+                            
+                        </div>
+                        <div class="photo-date">Jan 18, 2026</div>
+                    </div>
+                </div>
+                
+                <div class="photo-card">
+                    <div class="photo-placeholder">
+                        <img src="1032/24224.jpeg" alt="Photo by Davis" class="photo-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                        <div class="photo-fallback">📷</div>
+                    </div>
+                    <div class="photo-info">
+                        <div class="photo-author">Davis</div>
+                        <div class="photo-reactions">
+                            
+                            ⚡1 
+                            
+                            ❤️3 
+                            
+                            😂3
+                            
+                        </div>
+                        <div class="photo-date">Jan 31, 2026</div>
+                    </div>
+                </div>
+                
+                <div class="photo-card">
+                    <div class="photo-placeholder">
+                        <img src="1032/22835.jpeg" alt="Photo by Collin" class="photo-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                        <div class="photo-fallback">📷</div>
+                    </div>
+                    <div class="photo-info">
+                        <div class="photo-author">Collin</div>
+                        <div class="photo-reactions">
+                            
+                            ❤️6
+                            
+                        </div>
+                        <div class="photo-date">Sep 13, 2025</div>
+                    </div>
+                </div>
+                
+            </div>
+        </div>
+        
+
+        <!-- Wall of Shame -->
+        
+        <div class="section">
+            <h2 class="section-title">Wall of Shame</h2>
+            <div class="cards-grid">
+                
+                <div class="message-item">
+                    <div class="message-author">Bamise</div>
+                    <div class="message-text">Turnover on downs some points for defense ?</div>
+                    <div class="reaction-badges">
+                        
+                        👎3
+                        
+                        😂1
+                        
+                        👍1
+                        
+                    </div>
+                </div>
+                
+                <div class="message-item">
+                    <div class="message-author">Jack</div>
+                    <div class="message-text">6 point passing TDs?</div>
+                    <div class="reaction-badges">
+                        
+                        👍2
+                        
+                        👎2
+                        
+                    </div>
+                </div>
+                
+                <div class="message-item">
+                    <div class="message-author">Jack</div>
+                    <div class="message-text">I guess I won’t even mention superflex</div>
+                    <div class="reaction-badges">
+                        
+                        👎2
+                        
+                    </div>
+                </div>
+                
+            </div>
+        </div>
+        
+
+        <!-- Activity Trends - Filterable -->
+        
+        <div class="section trends-section">
+            <h2 class="section-title">Activity Over Time</h2>
+            <div class="card" style="padding: 16px;">
+                <div class="chart-controls" style="margin-bottom: 12px; text-align: center;">
+                    <button onclick="toggleChartType('weekly')" id="btn-weekly" class="filter-btn active">Weekly</button>
+                    <button onclick="toggleChartType('cumulative')" id="btn-cumulative" class="filter-btn">Cumulative</button>
+                    <span style="margin: 0 10px; opacity: 0.5">|</span>
+                    <button onclick="toggleAllUsers()" id="btn-toggle-all" class="filter-btn">Toggle All</button>
+                </div>
+                <div id="user-filters" style="text-align: center; margin-bottom: 12px; flex-wrap: wrap;"></div>
+                <div style="position: relative; height: 300px;">
+                    <canvas id="trendsChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <script>
+            const trendsData = {"weeks": ["2021-07-12", "2021-07-19", "2021-07-26", "2021-08-02", "2021-08-09", "2021-08-16", "2021-08-23", "2021-08-30", "2021-09-06", "2021-09-13", "2021-09-20", "2021-09-27", "2021-10-04", "2021-10-11", "2021-10-18", "2021-10-25", "2021-11-01", "2021-11-08", "2021-11-15", "2021-11-22", "2021-11-29", "2021-12-06", "2021-12-13", "2021-12-20", "2021-12-27", "2022-01-03", "2022-01-10", "2022-01-17", "2022-01-24", "2022-01-31", "2022-02-07", "2022-02-14", "2022-02-21", "2022-02-28", "2022-03-07", "2022-03-14", "2022-03-21", "2022-03-28", "2022-04-04", "2022-04-11", "2022-04-18", "2022-04-25", "2022-05-02", "2022-05-09", "2022-05-16", "2022-05-23", "2022-05-30", "2022-06-06", "2022-06-13", "2022-06-20", "2022-06-27", "2022-07-04", "2022-07-11", "2022-07-18", "2022-07-25", "2022-08-01", "2022-08-08", "2022-08-15", "2022-08-22", "2022-08-29", "2022-09-05", "2022-09-12", "2022-09-19", "2022-09-26", "2022-10-03", "2022-10-10", "2022-10-17", "2022-10-24", "2022-10-31", "2022-11-07", "2022-11-14", "2022-11-21", "2022-11-28", "2022-12-05", "2022-12-12", "2022-12-19", "2022-12-26", "2023-01-02", "2023-01-09", "2023-01-16", "2023-01-23", "2023-01-30", "2023-02-06", "2023-02-13", "2023-02-20", "2023-02-27", "2023-03-06", "2023-03-13", "2023-03-20", "2023-03-27", "2023-04-03", "2023-04-10", "2023-04-17", "2023-04-24", "2023-05-01", "2023-05-08", "2023-05-15", "2023-05-22", "2023-05-29", "2023-06-05", "2023-06-12", "2023-06-19", "2023-06-26", "2023-07-03", "2023-07-10", "2023-07-17", "2023-07-24", "2023-07-31", "2023-08-07", "2023-08-14", "2023-08-21", "2023-08-28", "2023-09-04", "2023-09-11", "2023-09-18", "2023-09-25", "2023-10-02", "2023-10-09", "2023-10-16", "2023-10-23", "2023-10-30", "2023-11-06", "2023-11-13", "2023-11-20", "2023-11-27", "2023-12-04", "2023-12-11", "2023-12-18", "2023-12-25", "2024-01-01", "2024-01-08", "2024-01-15", "2024-01-22", "2024-01-29", "2024-02-05", "2024-02-12", "2024-02-19", "2024-02-26", "2024-03-04", "2024-03-11", "2024-03-18", "2024-03-25", "2024-04-01", "2024-04-08", "2024-04-15", "2024-04-22", "2024-04-29", "2024-05-06", "2024-05-13", "2024-05-20", "2024-05-27", "2024-06-03", "2024-06-10", "2024-06-17", "2024-06-24", "2024-07-01", "2024-07-08", "2024-07-15", "2024-07-22", "2024-07-29", "2024-08-05", "2024-08-12", "2024-08-19", "2024-08-26", "2024-09-02", "2024-09-09", "2024-09-16", "2024-09-23", "2024-09-30", "2024-10-07", "2024-10-14", "2024-10-21", "2024-10-28", "2024-11-04", "2024-11-11", "2024-11-18", "2024-11-25", "2024-12-02", "2024-12-09", "2024-12-16", "2024-12-23", "2024-12-30", "2025-01-06", "2025-01-13", "2025-01-20", "2025-01-27", "2025-02-03", "2025-02-10", "2025-02-17", "2025-02-24", "2025-03-03", "2025-03-10", "2025-03-17", "2025-03-24", "2025-03-31", "2025-04-07", "2025-04-14", "2025-04-21", "2025-04-28", "2025-05-05", "2025-05-12", "2025-05-19", "2025-05-26", "2025-06-02", "2025-06-09", "2025-06-16", "2025-06-23", "2025-06-30", "2025-07-07", "2025-07-14", "2025-07-21", "2025-07-28", "2025-08-04", "2025-08-11", "2025-08-18", "2025-08-25", "2025-09-01", "2025-09-08", "2025-09-15", "2025-09-22", "2025-09-29", "2025-10-06", "2025-10-13", "2025-10-20", "2025-10-27", "2025-11-03", "2025-11-10", "2025-11-17", "2025-11-24", "2025-12-01", "2025-12-08", "2025-12-15", "2025-12-22", "2025-12-29", "2026-01-05", "2026-01-12", "2026-01-19", "2026-01-26", "2026-02-02"], "users": {"Brett": [19, 5, 0, 0, 23, 0, 46, 3, 23, 54, 28, 26, 23, 57, 57, 31, 11, 20, 20, 10, 6, 16, 15, 10, 9, 11, 10, 8, 7, 24, 7, 12, 0, 0, 10, 20, 1, 2, 2, 1, 0, 4, 0, 1, 1, 6, 0, 1, 0, 1, 0, 0, 0, 4, 4, 1, 0, 10, 5, 25, 22, 69, 47, 42, 33, 24, 38, 30, 27, 27, 21, 59, 12, 40, 33, 38, 11, 37, 29, 9, 13, 9, 2, 3, 3, 3, 2, 11, 1, 2, 2, 1, 1, 2, 6, 11, 24, 15, 0, 5, 2, 0, 2, 0, 5, 2, 2, 0, 4, 41, 1, 32, 36, 61, 57, 71, 29, 24, 44, 56, 24, 18, 19, 32, 20, 4, 56, 20, 19, 4, 5, 16, 11, 14, 11, 5, 0, 22, 18, 21, 38, 56, 40, 16, 24, 19, 26, 19, 12, 4, 10, 4, 9, 7, 7, 9, 0, 7, 12, 4, 10, 6, 22, 33, 5, 18, 14, 7, 36, 19, 18, 31, 47, 19, 11, 17, 17, 32, 9, 2, 22, 7, 5, 1, 0, 2, 13, 4, 3, 1, 0, 0, 8, 3, 0, 5, 2, 5, 9, 5, 19, 25, 10, 0, 3, 1, 1, 0, 2, 3, 9, 9, 11, 7, 21, 116, 54, 64, 28, 34, 45, 41, 32, 32, 22, 13, 8, 32, 37, 19, 67, 26, 57, 20, 28, 11, 7, 4, 1], "Jack": [14, 5, 0, 0, 12, 0, 17, 1, 20, 22, 26, 15, 13, 44, 31, 3, 3, 8, 8, 5, 16, 15, 3, 0, 5, 3, 2, 0, 5, 8, 2, 8, 1, 0, 0, 12, 0, 1, 2, 1, 0, 0, 0, 2, 0, 6, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 2, 1, 0, 8, 14, 9, 4, 17, 26, 27, 5, 7, 6, 4, 1, 15, 2, 18, 17, 4, 4, 4, 10, 4, 1, 3, 6, 0, 2, 3, 0, 5, 0, 0, 0, 2, 1, 0, 18, 4, 1, 1, 0, 0, 0, 0, 1, 0, 4, 4, 0, 1, 1, 5, 2, 10, 14, 19, 5, 34, 17, 24, 71, 53, 12, 9, 9, 9, 5, 1, 8, 4, 2, 0, 0, 1, 1, 2, 5, 0, 0, 10, 2, 11, 10, 7, 17, 10, 18, 6, 7, 0, 0, 0, 9, 0, 1, 2, 1, 1, 0, 0, 0, 0, 1, 3, 8, 15, 8, 6, 4, 3, 15, 5, 2, 5, 13, 5, 0, 2, 1, 6, 5, 1, 6, 0, 0, 0, 0, 1, 3, 0, 0, 0, 0, 2, 0, 6, 0, 0, 1, 4, 0, 0, 4, 0, 1, 0, 0, 0, 1, 0, 2, 2, 4, 0, 10, 4, 8, 33, 8, 22, 4, 9, 3, 3, 2, 5, 5, 9, 1, 11, 7, 4, 16, 24, 9, 4, 4, 1, 2, 3, 1], "Yusuf": [2, 2, 0, 0, 2, 0, 3, 3, 8, 2, 0, 7, 1, 3, 16, 15, 0, 5, 1, 0, 0, 5, 4, 4, 9, 2, 2, 2, 6, 1, 3, 2, 1, 1, 1, 5, 12, 0, 5, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 1, 0, 5, 3, 8, 19, 18, 3, 8, 12, 6, 15, 10, 10, 20, 5, 28, 32, 11, 4, 5, 5, 8, 2, 1, 12, 1, 0, 0, 3, 6, 0, 0, 0, 2, 3, 2, 2, 2, 6, 6, 1, 0, 1, 0, 2, 0, 0, 0, 2, 0, 0, 1, 0, 2, 7, 0, 4, 14, 1, 1, 6, 0, 0, 0, 0, 1, 0, 0, 2, 4, 0, 0, 0, 5, 0, 3, 5, 0, 0, 0, 0, 3, 3, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 0, 0, 1, 2, 1, 0, 1, 0, 2, 0, 0, 0, 2, 1, 0, 5, 2, 8, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 10, 5, 10, 1, 4, 8, 4, 7, 1, 0, 0, 0, 0, 5, 0, 1, 5, 1, 0, 3, 2, 0, 0, 0], "Bamise": [5, 0, 0, 0, 9, 0, 13, 0, 3, 4, 10, 5, 9, 10, 16, 10, 2, 7, 4, 4, 0, 8, 8, 7, 1, 0, 6, 7, 2, 0, 6, 9, 0, 0, 10, 32, 13, 1, 5, 0, 0, 1, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 6, 0, 5, 17, 15, 13, 9, 10, 5, 13, 9, 5, 17, 11, 11, 7, 20, 18, 26, 17, 20, 16, 8, 7, 3, 14, 0, 5, 3, 6, 20, 7, 1, 7, 5, 4, 2, 5, 7, 10, 13, 5, 0, 0, 3, 3, 1, 0, 3, 0, 1, 4, 2, 0, 14, 21, 12, 15, 28, 9, 16, 6, 21, 9, 7, 3, 12, 11, 7, 13, 12, 2, 5, 1, 7, 8, 2, 7, 9, 0, 5, 9, 9, 40, 22, 13, 4, 11, 5, 5, 4, 1, 0, 1, 2, 2, 2, 3, 4, 0, 6, 1, 0, 10, 2, 4, 23, 14, 24, 9, 14, 27, 8, 14, 21, 35, 16, 3, 14, 8, 15, 8, 0, 1, 2, 6, 0, 2, 5, 12, 8, 0, 0, 2, 0, 6, 6, 0, 2, 6, 3, 0, 1, 4, 1, 2, 0, 1, 2, 2, 0, 1, 0, 1, 3, 6, 0, 3, 20, 17, 23, 11, 8, 19, 14, 16, 10, 6, 11, 11, 4, 10, 18, 33, 14, 5, 13, 10, 5, 4, 5, 2], "Collin": [16, 4, 0, 0, 4, 0, 12, 0, 3, 6, 11, 7, 10, 23, 26, 22, 5, 12, 6, 13, 10, 12, 6, 7, 5, 0, 2, 0, 0, 17, 3, 30, 0, 2, 3, 3, 1, 2, 5, 0, 0, 0, 0, 0, 3, 7, 0, 0, 0, 2, 2, 5, 0, 0, 1, 2, 1, 3, 0, 7, 7, 1, 0, 10, 2, 5, 3, 3, 13, 25, 3, 33, 0, 8, 18, 49, 8, 18, 8, 2, 5, 1, 0, 0, 3, 1, 9, 3, 0, 0, 0, 4, 5, 0, 21, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 25, 3, 3, 4, 7, 2, 0, 0, 0, 5, 0, 0, 12, 1, 0, 0, 18, 3, 0, 0, 0, 0, 23, 0, 14, 2, 26, 17, 2, 8, 7, 5, 11, 13, 2, 5, 2, 0, 0, 1, 16, 6, 2, 1, 2, 1, 0, 2, 5, 7, 2, 0, 2, 0, 0, 0, 3, 1, 3, 0, 4, 0, 6, 2, 0, 28, 3, 2, 5, 7, 0, 0, 0, 1, 7, 7, 6, 0, 0, 0, 1, 0, 6, 0, 8, 0, 2, 0, 0, 1, 6, 2, 0, 1, 0, 2, 0, 8, 5, 3, 0, 2, 0, 0, 0, 1, 3, 1, 0, 1, 12, 8, 0, 3, 7, 4, 2, 13, 15, 62, 6, 8, 12, 9, 2, 1, 3, 0], "Tyler": [1, 1, 0, 0, 0, 0, 1, 0, 0, 1, 2, 2, 7, 6, 5, 0, 0, 1, 2, 3, 0, 2, 1, 1, 2, 3, 0, 2, 0, 0, 2, 0, 0, 0, 0, 4, 0, 0, 1, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 3, 6, 6, 3, 12, 10, 8, 4, 5, 9, 7, 1, 14, 14, 5, 14, 6, 3, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 4, 10, 2, 5, 3, 4, 8, 8, 3, 1, 1, 4, 3, 1, 1, 3, 3, 2, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 3, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 3, 3, 3, 0, 0, 1, 8, 4, 6, 7, 10, 5, 0, 2, 3, 1, 4, 0, 2, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1, 0, 0, 4, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 1, 5, 3, 8, 4, 3, 9, 2, 5, 7, 9, 0, 4, 0, 4, 2, 4, 2, 2, 0, 0, 0, 0, 0, 0], "Ryan": [3, 1, 0, 0, 1, 0, 7, 1, 23, 14, 6, 3, 2, 15, 11, 3, 3, 3, 0, 7, 0, 8, 3, 5, 19, 0, 2, 0, 1, 2, 8, 7, 0, 1, 12, 37, 7, 3, 11, 1, 1, 0, 0, 0, 2, 3, 0, 1, 0, 4, 0, 0, 0, 0, 3, 0, 0, 5, 1, 10, 14, 16, 17, 25, 7, 8, 4, 7, 7, 8, 16, 9, 9, 23, 29, 14, 8, 23, 12, 5, 8, 5, 6, 4, 1, 4, 3, 10, 4, 0, 1, 0, 0, 0, 4, 7, 13, 18, 3, 1, 5, 4, 0, 0, 7, 8, 0, 0, 0, 11, 1, 14, 36, 38, 34, 23, 18, 16, 16, 29, 26, 16, 22, 32, 17, 7, 23, 13, 7, 3, 1, 4, 2, 10, 8, 6, 3, 14, 13, 7, 23, 8, 3, 4, 7, 4, 10, 1, 5, 0, 1, 0, 1, 0, 0, 2, 3, 0, 0, 0, 1, 3, 7, 13, 12, 12, 13, 4, 16, 9, 9, 14, 4, 3, 1, 5, 7, 15, 6, 0, 3, 2, 3, 0, 1, 2, 6, 6, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 2, 0, 0, 1, 1, 0, 1, 1, 0, 1, 0, 0, 7, 19, 8, 8, 2, 6, 6, 15, 8, 1, 0, 0, 1, 4, 11, 6, 25, 15, 18, 7, 5, 1, 8, 1, 0], "Tommy": [16, 5, 0, 0, 8, 0, 56, 8, 60, 111, 85, 82, 49, 155, 75, 62, 30, 43, 77, 25, 24, 32, 33, 11, 11, 15, 32, 27, 21, 3, 15, 20, 13, 3, 20, 112, 11, 5, 22, 1, 3, 6, 0, 4, 5, 12, 0, 1, 0, 4, 1, 0, 0, 2, 2, 3, 0, 7, 5, 46, 75, 80, 51, 104, 53, 89, 74, 45, 56, 68, 55, 121, 42, 145, 112, 102, 31, 120, 98, 43, 8, 5, 43, 6, 7, 25, 12, 60, 6, 2, 3, 6, 1, 3, 4, 16, 47, 32, 8, 3, 10, 3, 1, 2, 13, 2, 1, 0, 3, 31, 3, 54, 101, 133, 108, 128, 44, 52, 141, 105, 43, 30, 34, 29, 30, 20, 53, 22, 20, 4, 2, 31, 13, 14, 17, 12, 3, 25, 24, 45, 49, 69, 36, 26, 31, 23, 28, 20, 16, 6, 8, 5, 7, 3, 5, 9, 3, 10, 20, 8, 13, 6, 15, 33, 28, 40, 21, 16, 61, 29, 37, 40, 57, 30, 7, 27, 15, 30, 18, 0, 1, 2, 4, 0, 3, 10, 11, 8, 4, 3, 3, 2, 2, 7, 0, 0, 1, 2, 1, 1, 10, 13, 6, 0, 0, 1, 1, 0, 6, 3, 3, 1, 12, 3, 12, 95, 17, 43, 17, 20, 38, 22, 24, 22, 21, 28, 7, 34, 27, 21, 49, 44, 4, 9, 10, 9, 7, 9, 3], "Sam": [1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 2, 0, 0, 6, 0, 0, 3, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1, 0, 0, 0, 3, 0, 2, 4, 0, 0, 1, 3, 0, 0, 1, 1, 3, 0, 3, 4, 0, 1, 1, 0, 0, 0, 0, 0, 0, 3, 2, 0, 0, 0, 2, 4, 0, 0, 2, 3, 0, 1, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 2, 1, 1, 0, 10, 7, 3, 6, 3, 1, 6, 11, 4, 7, 15, 0, 0, 0, 1, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 5, 0, 1, 2, 16, 5, 6, 15, 3, 16, 2, 8, 17, 7, 6, 10, 15, 5, 5, 3, 9, 20, 29, 16, 28, 10, 10, 8, 0, 0, 2], "Davis": [18, 2, 0, 0, 11, 0, 8, 4, 6, 45, 31, 27, 6, 39, 36, 9, 6, 18, 2, 1, 13, 9, 7, 1, 1, 3, 10, 4, 3, 16, 2, 17, 1, 1, 11, 20, 1, 2, 7, 3, 0, 0, 0, 0, 0, 2, 0, 0, 0, 8, 0, 2, 0, 0, 0, 0, 0, 1, 0, 35, 27, 20, 15, 14, 22, 46, 24, 28, 20, 43, 26, 38, 12, 45, 64, 19, 2, 32, 40, 13, 16, 2, 6, 1, 0, 3, 6, 22, 7, 2, 9, 5, 2, 2, 20, 26, 27, 11, 2, 2, 6, 0, 6, 0, 15, 7, 4, 0, 0, 21, 1, 34, 85, 69, 78, 86, 17, 10, 54, 63, 25, 21, 19, 45, 9, 12, 49, 8, 23, 4, 4, 14, 8, 14, 14, 8, 7, 37, 14, 23, 40, 65, 41, 24, 25, 16, 20, 13, 10, 3, 4, 4, 3, 6, 0, 7, 0, 5, 3, 7, 18, 12, 10, 53, 10, 34, 21, 7, 31, 35, 17, 65, 55, 5, 4, 11, 4, 15, 21, 5, 9, 3, 3, 0, 1, 10, 11, 4, 2, 3, 2, 0, 7, 7, 0, 3, 0, 6, 0, 0, 4, 5, 1, 0, 6, 2, 2, 0, 5, 3, 4, 1, 6, 1, 5, 17, 14, 12, 5, 15, 11, 11, 13, 24, 7, 11, 4, 18, 22, 15, 13, 29, 18, 4, 3, 4, 4, 8, 4], "Andrew": [8, 1, 0, 0, 7, 0, 1, 0, 13, 10, 8, 5, 4, 20, 14, 8, 1, 4, 3, 2, 5, 11, 8, 0, 0, 6, 9, 2, 2, 5, 11, 11, 5, 4, 0, 43, 2, 1, 8, 4, 0, 5, 0, 0, 4, 1, 0, 0, 0, 1, 2, 10, 0, 1, 4, 1, 1, 0, 0, 5, 18, 9, 6, 3, 9, 6, 3, 1, 7, 10, 3, 10, 3, 15, 29, 43, 37, 41, 29, 18, 5, 2, 12, 0, 3, 14, 3, 19, 1, 0, 3, 0, 4, 0, 5, 3, 18, 18, 2, 2, 6, 2, 3, 0, 9, 5, 3, 0, 0, 16, 2, 25, 25, 28, 33, 29, 13, 14, 23, 25, 5, 9, 10, 35, 9, 31, 36, 29, 18, 7, 2, 23, 13, 10, 15, 15, 6, 30, 24, 20, 31, 31, 59, 22, 31, 19, 18, 11, 13, 2, 14, 5, 9, 8, 6, 9, 2, 12, 9, 5, 9, 5, 16, 40, 27, 29, 20, 10, 42, 17, 25, 41, 30, 24, 10, 10, 20, 17, 19, 0, 17, 1, 10, 0, 4, 3, 13, 10, 4, 0, 1, 3, 7, 8, 0, 4, 3, 5, 5, 1, 17, 6, 10, 0, 4, 0, 0, 0, 10, 2, 8, 3, 6, 0, 5, 29, 43, 48, 16, 19, 19, 21, 17, 22, 25, 35, 10, 12, 37, 28, 30, 81, 28, 23, 22, 18, 4, 5, 3], "Drew": [1, 1, 0, 0, 4, 0, 1, 0, 12, 16, 36, 35, 25, 18, 19, 4, 1, 5, 9, 2, 0, 3, 3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 15, 0, 0, 1, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 0, 0, 1, 0, 2, 1, 4, 1, 1, 1, 3, 1, 0, 9, 0, 2, 4, 4, 8, 0, 6, 4, 2, 1, 2, 10, 3, 0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 2, 0, 0, 0, 0, 0, 5, 1, 0, 0, 0, 0, 0, 0, 2, 0, 1, 0, 0, 0, 1, 9, 9, 4, 5, 13, 7, 3, 24, 24, 7, 1, 2, 0, 4, 0, 3, 4, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 2, 6, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 0, 0, 1, 0, 0, 1, 1, 4, 6, 6, 0, 9, 0, 1, 1, 11, 1, 1, 4, 2, 0, 1, 0, 0, 3, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 3, 0, 0, 0, 4, 2, 0, 0, 0, 1, 0, 1, 0, 0, 2, 0, 1, 2, 23, 2, 4, 11, 3, 4, 4, 1, 6, 1, 4, 5, 6, 4, 3, 5, 2, 4, 7, 4, 2, 2, 0, 0], "Ari": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 2, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0]}, "cumulative": {"Brett": [19, 24, 24, 24, 47, 47, 93, 96, 119, 173, 201, 227, 250, 307, 364, 395, 406, 426, 446, 456, 462, 478, 493, 503, 512, 523, 533, 541, 548, 572, 579, 591, 591, 591, 601, 621, 622, 624, 626, 627, 627, 631, 631, 632, 633, 639, 639, 640, 640, 641, 641, 641, 641, 645, 649, 650, 650, 660, 665, 690, 712, 781, 828, 870, 903, 927, 965, 995, 1022, 1049, 1070, 1129, 1141, 1181, 1214, 1252, 1263, 1300, 1329, 1338, 1351, 1360, 1362, 1365, 1368, 1371, 1373, 1384, 1385, 1387, 1389, 1390, 1391, 1393, 1399, 1410, 1434, 1449, 1449, 1454, 1456, 1456, 1458, 1458, 1463, 1465, 1467, 1467, 1471, 1512, 1513, 1545, 1581, 1642, 1699, 1770, 1799, 1823, 1867, 1923, 1947, 1965, 1984, 2016, 2036, 2040, 2096, 2116, 2135, 2139, 2144, 2160, 2171, 2185, 2196, 2201, 2201, 2223, 2241, 2262, 2300, 2356, 2396, 2412, 2436, 2455, 2481, 2500, 2512, 2516, 2526, 2530, 2539, 2546, 2553, 2562, 2562, 2569, 2581, 2585, 2595, 2601, 2623, 2656, 2661, 2679, 2693, 2700, 2736, 2755, 2773, 2804, 2851, 2870, 2881, 2898, 2915, 2947, 2956, 2958, 2980, 2987, 2992, 2993, 2993, 2995, 3008, 3012, 3015, 3016, 3016, 3016, 3024, 3027, 3027, 3032, 3034, 3039, 3048, 3053, 3072, 3097, 3107, 3107, 3110, 3111, 3112, 3112, 3114, 3117, 3126, 3135, 3146, 3153, 3174, 3290, 3344, 3408, 3436, 3470, 3515, 3556, 3588, 3620, 3642, 3655, 3663, 3695, 3732, 3751, 3818, 3844, 3901, 3921, 3949, 3960, 3967, 3971, 3972], "Jack": [14, 19, 19, 19, 31, 31, 48, 49, 69, 91, 117, 132, 145, 189, 220, 223, 226, 234, 242, 247, 263, 278, 281, 281, 286, 289, 291, 291, 296, 304, 306, 314, 315, 315, 315, 327, 327, 328, 330, 331, 331, 331, 331, 333, 333, 339, 339, 339, 339, 342, 342, 342, 342, 342, 342, 342, 344, 345, 345, 353, 367, 376, 380, 397, 423, 450, 455, 462, 468, 472, 473, 488, 490, 508, 525, 529, 533, 537, 547, 551, 552, 555, 561, 561, 563, 566, 566, 571, 571, 571, 571, 573, 574, 574, 592, 596, 597, 598, 598, 598, 598, 598, 599, 599, 603, 607, 607, 608, 609, 614, 616, 626, 640, 659, 664, 698, 715, 739, 810, 863, 875, 884, 893, 902, 907, 908, 916, 920, 922, 922, 922, 923, 924, 926, 931, 931, 931, 941, 943, 954, 964, 971, 988, 998, 1016, 1022, 1029, 1029, 1029, 1029, 1038, 1038, 1039, 1041, 1042, 1043, 1043, 1043, 1043, 1043, 1044, 1047, 1055, 1070, 1078, 1084, 1088, 1091, 1106, 1111, 1113, 1118, 1131, 1136, 1136, 1138, 1139, 1145, 1150, 1151, 1157, 1157, 1157, 1157, 1157, 1158, 1161, 1161, 1161, 1161, 1161, 1163, 1163, 1169, 1169, 1169, 1170, 1174, 1174, 1174, 1178, 1178, 1179, 1179, 1179, 1179, 1180, 1180, 1182, 1184, 1188, 1188, 1198, 1202, 1210, 1243, 1251, 1273, 1277, 1286, 1289, 1292, 1294, 1299, 1304, 1313, 1314, 1325, 1332, 1336, 1352, 1376, 1385, 1389, 1393, 1394, 1396, 1399, 1400], "Yusuf": [2, 4, 4, 4, 6, 6, 9, 12, 20, 22, 22, 29, 30, 33, 49, 64, 64, 69, 70, 70, 70, 75, 79, 83, 92, 94, 96, 98, 104, 105, 108, 110, 111, 112, 113, 118, 130, 130, 135, 135, 135, 135, 135, 135, 135, 138, 138, 138, 138, 140, 140, 140, 140, 140, 140, 140, 140, 141, 141, 146, 149, 157, 176, 194, 197, 205, 217, 223, 238, 248, 258, 278, 283, 311, 343, 354, 358, 363, 368, 376, 378, 379, 391, 392, 392, 392, 395, 401, 401, 401, 401, 403, 406, 408, 410, 412, 418, 424, 425, 425, 426, 426, 428, 428, 428, 428, 430, 430, 430, 431, 431, 433, 440, 440, 444, 458, 459, 460, 466, 466, 466, 466, 466, 467, 467, 467, 469, 473, 473, 473, 473, 478, 478, 481, 486, 486, 486, 486, 486, 489, 492, 497, 497, 497, 497, 497, 497, 497, 497, 497, 497, 498, 498, 499, 499, 500, 501, 501, 501, 502, 502, 502, 503, 505, 506, 506, 507, 507, 509, 509, 509, 509, 511, 512, 512, 517, 519, 527, 528, 529, 529, 529, 529, 529, 530, 530, 530, 530, 530, 530, 530, 530, 530, 530, 530, 530, 530, 530, 530, 530, 530, 532, 532, 532, 532, 532, 532, 532, 535, 535, 535, 535, 535, 535, 535, 545, 550, 560, 561, 565, 573, 577, 584, 585, 585, 585, 585, 585, 590, 590, 591, 596, 597, 597, 600, 602, 602, 602, 602], "Bamise": [5, 5, 5, 5, 14, 14, 27, 27, 30, 34, 44, 49, 58, 68, 84, 94, 96, 103, 107, 111, 111, 119, 127, 134, 135, 135, 141, 148, 150, 150, 156, 165, 165, 165, 175, 207, 220, 221, 226, 226, 226, 227, 227, 227, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 231, 231, 231, 237, 237, 242, 259, 274, 287, 296, 306, 311, 324, 333, 338, 355, 366, 377, 384, 404, 422, 448, 465, 485, 501, 509, 516, 519, 533, 533, 538, 541, 547, 567, 574, 575, 582, 587, 591, 593, 598, 605, 615, 628, 633, 633, 633, 636, 639, 640, 640, 643, 643, 644, 648, 650, 650, 664, 685, 697, 712, 740, 749, 765, 771, 792, 801, 808, 811, 823, 834, 841, 854, 866, 868, 873, 874, 881, 889, 891, 898, 907, 907, 912, 921, 930, 970, 992, 1005, 1009, 1020, 1025, 1030, 1034, 1035, 1035, 1036, 1038, 1040, 1042, 1045, 1049, 1049, 1055, 1056, 1056, 1066, 1068, 1072, 1095, 1109, 1133, 1142, 1156, 1183, 1191, 1205, 1226, 1261, 1277, 1280, 1294, 1302, 1317, 1325, 1325, 1326, 1328, 1334, 1334, 1336, 1341, 1353, 1361, 1361, 1361, 1363, 1363, 1369, 1375, 1375, 1377, 1383, 1386, 1386, 1387, 1391, 1392, 1394, 1394, 1395, 1397, 1399, 1399, 1400, 1400, 1401, 1404, 1410, 1410, 1413, 1433, 1450, 1473, 1484, 1492, 1511, 1525, 1541, 1551, 1557, 1568, 1579, 1583, 1593, 1611, 1644, 1658, 1663, 1676, 1686, 1691, 1695, 1700, 1702], "Collin": [16, 20, 20, 20, 24, 24, 36, 36, 39, 45, 56, 63, 73, 96, 122, 144, 149, 161, 167, 180, 190, 202, 208, 215, 220, 220, 222, 222, 222, 239, 242, 272, 272, 274, 277, 280, 281, 283, 288, 288, 288, 288, 288, 288, 291, 298, 298, 298, 298, 300, 302, 307, 307, 307, 308, 310, 311, 314, 314, 321, 328, 329, 329, 339, 341, 346, 349, 352, 365, 390, 393, 426, 426, 434, 452, 501, 509, 527, 535, 537, 542, 543, 543, 543, 546, 547, 556, 559, 559, 559, 559, 563, 568, 568, 589, 591, 591, 591, 591, 591, 591, 591, 591, 591, 591, 591, 591, 591, 591, 591, 593, 618, 621, 624, 628, 635, 637, 637, 637, 637, 642, 642, 642, 654, 655, 655, 655, 673, 676, 676, 676, 676, 676, 699, 699, 713, 715, 741, 758, 760, 768, 775, 780, 791, 804, 806, 811, 813, 813, 813, 814, 830, 836, 838, 839, 841, 842, 842, 844, 849, 856, 858, 858, 860, 860, 860, 860, 863, 864, 867, 867, 871, 871, 877, 879, 879, 907, 910, 912, 917, 924, 924, 924, 924, 925, 932, 939, 945, 945, 945, 945, 946, 946, 952, 952, 960, 960, 962, 962, 962, 963, 969, 971, 971, 972, 972, 974, 974, 982, 987, 990, 990, 992, 992, 992, 992, 993, 996, 997, 997, 998, 1010, 1018, 1018, 1021, 1028, 1032, 1034, 1047, 1062, 1124, 1130, 1138, 1150, 1159, 1161, 1162, 1165, 1165], "Tyler": [1, 2, 2, 2, 2, 2, 3, 3, 3, 4, 6, 8, 15, 21, 26, 26, 26, 27, 29, 32, 32, 34, 35, 36, 38, 41, 41, 43, 43, 43, 45, 45, 45, 45, 45, 49, 49, 49, 50, 50, 50, 50, 50, 50, 50, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 55, 56, 59, 65, 71, 74, 86, 96, 104, 108, 113, 122, 129, 130, 144, 158, 163, 177, 183, 186, 186, 186, 186, 186, 186, 186, 186, 189, 189, 189, 189, 190, 190, 190, 190, 190, 192, 192, 192, 192, 192, 192, 192, 193, 193, 193, 193, 193, 193, 193, 194, 194, 194, 198, 208, 210, 215, 218, 222, 230, 238, 241, 242, 243, 247, 250, 251, 252, 255, 258, 260, 260, 260, 260, 260, 260, 260, 261, 261, 261, 262, 265, 269, 269, 269, 269, 269, 269, 269, 269, 269, 269, 269, 269, 270, 270, 270, 271, 271, 271, 272, 272, 272, 275, 278, 281, 281, 281, 282, 290, 294, 300, 307, 317, 322, 322, 324, 327, 328, 332, 332, 334, 335, 335, 335, 335, 336, 336, 336, 336, 336, 336, 336, 338, 338, 338, 338, 338, 339, 339, 339, 343, 343, 343, 343, 343, 343, 344, 344, 345, 345, 345, 345, 345, 346, 347, 352, 355, 363, 367, 370, 379, 381, 386, 393, 402, 402, 406, 406, 410, 412, 416, 418, 420, 420, 420, 420, 420, 420, 420], "Ryan": [3, 4, 4, 4, 5, 5, 12, 13, 36, 50, 56, 59, 61, 76, 87, 90, 93, 96, 96, 103, 103, 111, 114, 119, 138, 138, 140, 140, 141, 143, 151, 158, 158, 159, 171, 208, 215, 218, 229, 230, 231, 231, 231, 231, 233, 236, 236, 237, 237, 241, 241, 241, 241, 241, 244, 244, 244, 249, 250, 260, 274, 290, 307, 332, 339, 347, 351, 358, 365, 373, 389, 398, 407, 430, 459, 473, 481, 504, 516, 521, 529, 534, 540, 544, 545, 549, 552, 562, 566, 566, 567, 567, 567, 567, 571, 578, 591, 609, 612, 613, 618, 622, 622, 622, 629, 637, 637, 637, 637, 648, 649, 663, 699, 737, 771, 794, 812, 828, 844, 873, 899, 915, 937, 969, 986, 993, 1016, 1029, 1036, 1039, 1040, 1044, 1046, 1056, 1064, 1070, 1073, 1087, 1100, 1107, 1130, 1138, 1141, 1145, 1152, 1156, 1166, 1167, 1172, 1172, 1173, 1173, 1174, 1174, 1174, 1176, 1179, 1179, 1179, 1179, 1180, 1183, 1190, 1203, 1215, 1227, 1240, 1244, 1260, 1269, 1278, 1292, 1296, 1299, 1300, 1305, 1312, 1327, 1333, 1333, 1336, 1338, 1341, 1341, 1342, 1344, 1350, 1356, 1356, 1356, 1356, 1357, 1357, 1358, 1358, 1358, 1358, 1358, 1358, 1358, 1359, 1360, 1362, 1362, 1362, 1363, 1364, 1364, 1365, 1366, 1366, 1367, 1367, 1367, 1374, 1393, 1401, 1409, 1411, 1417, 1423, 1438, 1446, 1447, 1447, 1447, 1448, 1452, 1463, 1469, 1494, 1509, 1527, 1534, 1539, 1540, 1548, 1549, 1549], "Tommy": [16, 21, 21, 21, 29, 29, 85, 93, 153, 264, 349, 431, 480, 635, 710, 772, 802, 845, 922, 947, 971, 1003, 1036, 1047, 1058, 1073, 1105, 1132, 1153, 1156, 1171, 1191, 1204, 1207, 1227, 1339, 1350, 1355, 1377, 1378, 1381, 1387, 1387, 1391, 1396, 1408, 1408, 1409, 1409, 1413, 1414, 1414, 1414, 1416, 1418, 1421, 1421, 1428, 1433, 1479, 1554, 1634, 1685, 1789, 1842, 1931, 2005, 2050, 2106, 2174, 2229, 2350, 2392, 2537, 2649, 2751, 2782, 2902, 3000, 3043, 3051, 3056, 3099, 3105, 3112, 3137, 3149, 3209, 3215, 3217, 3220, 3226, 3227, 3230, 3234, 3250, 3297, 3329, 3337, 3340, 3350, 3353, 3354, 3356, 3369, 3371, 3372, 3372, 3375, 3406, 3409, 3463, 3564, 3697, 3805, 3933, 3977, 4029, 4170, 4275, 4318, 4348, 4382, 4411, 4441, 4461, 4514, 4536, 4556, 4560, 4562, 4593, 4606, 4620, 4637, 4649, 4652, 4677, 4701, 4746, 4795, 4864, 4900, 4926, 4957, 4980, 5008, 5028, 5044, 5050, 5058, 5063, 5070, 5073, 5078, 5087, 5090, 5100, 5120, 5128, 5141, 5147, 5162, 5195, 5223, 5263, 5284, 5300, 5361, 5390, 5427, 5467, 5524, 5554, 5561, 5588, 5603, 5633, 5651, 5651, 5652, 5654, 5658, 5658, 5661, 5671, 5682, 5690, 5694, 5697, 5700, 5702, 5704, 5711, 5711, 5711, 5712, 5714, 5715, 5716, 5726, 5739, 5745, 5745, 5745, 5746, 5747, 5747, 5753, 5756, 5759, 5760, 5772, 5775, 5787, 5882, 5899, 5942, 5959, 5979, 6017, 6039, 6063, 6085, 6106, 6134, 6141, 6175, 6202, 6223, 6272, 6316, 6320, 6329, 6339, 6348, 6355, 6364, 6367], "Sam": [1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 4, 4, 6, 6, 6, 12, 12, 12, 15, 15, 15, 16, 16, 16, 17, 17, 18, 18, 18, 18, 18, 18, 18, 18, 18, 19, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 22, 23, 23, 23, 23, 26, 26, 28, 32, 32, 32, 33, 36, 36, 36, 37, 38, 41, 41, 44, 48, 48, 49, 50, 50, 50, 50, 50, 50, 50, 53, 55, 55, 55, 55, 57, 61, 61, 61, 63, 66, 66, 67, 67, 67, 67, 67, 67, 71, 71, 71, 71, 71, 71, 73, 74, 75, 75, 85, 92, 95, 101, 104, 105, 111, 122, 126, 133, 148, 148, 148, 148, 149, 157, 157, 157, 157, 157, 157, 157, 157, 157, 157, 159, 159, 159, 159, 159, 159, 159, 159, 159, 159, 159, 159, 159, 159, 159, 159, 159, 167, 167, 167, 167, 172, 172, 173, 175, 191, 196, 202, 217, 220, 236, 238, 246, 263, 270, 276, 286, 301, 306, 311, 314, 323, 343, 372, 388, 416, 426, 436, 444, 444, 444, 446], "Davis": [18, 20, 20, 20, 31, 31, 39, 43, 49, 94, 125, 152, 158, 197, 233, 242, 248, 266, 268, 269, 282, 291, 298, 299, 300, 303, 313, 317, 320, 336, 338, 355, 356, 357, 368, 388, 389, 391, 398, 401, 401, 401, 401, 401, 401, 403, 403, 403, 403, 411, 411, 413, 413, 413, 413, 413, 413, 414, 414, 449, 476, 496, 511, 525, 547, 593, 617, 645, 665, 708, 734, 772, 784, 829, 893, 912, 914, 946, 986, 999, 1015, 1017, 1023, 1024, 1024, 1027, 1033, 1055, 1062, 1064, 1073, 1078, 1080, 1082, 1102, 1128, 1155, 1166, 1168, 1170, 1176, 1176, 1182, 1182, 1197, 1204, 1208, 1208, 1208, 1229, 1230, 1264, 1349, 1418, 1496, 1582, 1599, 1609, 1663, 1726, 1751, 1772, 1791, 1836, 1845, 1857, 1906, 1914, 1937, 1941, 1945, 1959, 1967, 1981, 1995, 2003, 2010, 2047, 2061, 2084, 2124, 2189, 2230, 2254, 2279, 2295, 2315, 2328, 2338, 2341, 2345, 2349, 2352, 2358, 2358, 2365, 2365, 2370, 2373, 2380, 2398, 2410, 2420, 2473, 2483, 2517, 2538, 2545, 2576, 2611, 2628, 2693, 2748, 2753, 2757, 2768, 2772, 2787, 2808, 2813, 2822, 2825, 2828, 2828, 2829, 2839, 2850, 2854, 2856, 2859, 2861, 2861, 2868, 2875, 2875, 2878, 2878, 2884, 2884, 2884, 2888, 2893, 2894, 2894, 2900, 2902, 2904, 2904, 2909, 2912, 2916, 2917, 2923, 2924, 2929, 2946, 2960, 2972, 2977, 2992, 3003, 3014, 3027, 3051, 3058, 3069, 3073, 3091, 3113, 3128, 3141, 3170, 3188, 3192, 3195, 3199, 3203, 3211, 3215], "Andrew": [8, 9, 9, 9, 16, 16, 17, 17, 30, 40, 48, 53, 57, 77, 91, 99, 100, 104, 107, 109, 114, 125, 133, 133, 133, 139, 148, 150, 152, 157, 168, 179, 184, 188, 188, 231, 233, 234, 242, 246, 246, 251, 251, 251, 255, 256, 256, 256, 256, 257, 259, 269, 269, 270, 274, 275, 276, 276, 276, 281, 299, 308, 314, 317, 326, 332, 335, 336, 343, 353, 356, 366, 369, 384, 413, 456, 493, 534, 563, 581, 586, 588, 600, 600, 603, 617, 620, 639, 640, 640, 643, 643, 647, 647, 652, 655, 673, 691, 693, 695, 701, 703, 706, 706, 715, 720, 723, 723, 723, 739, 741, 766, 791, 819, 852, 881, 894, 908, 931, 956, 961, 970, 980, 1015, 1024, 1055, 1091, 1120, 1138, 1145, 1147, 1170, 1183, 1193, 1208, 1223, 1229, 1259, 1283, 1303, 1334, 1365, 1424, 1446, 1477, 1496, 1514, 1525, 1538, 1540, 1554, 1559, 1568, 1576, 1582, 1591, 1593, 1605, 1614, 1619, 1628, 1633, 1649, 1689, 1716, 1745, 1765, 1775, 1817, 1834, 1859, 1900, 1930, 1954, 1964, 1974, 1994, 2011, 2030, 2030, 2047, 2048, 2058, 2058, 2062, 2065, 2078, 2088, 2092, 2092, 2093, 2096, 2103, 2111, 2111, 2115, 2118, 2123, 2128, 2129, 2146, 2152, 2162, 2162, 2166, 2166, 2166, 2166, 2176, 2178, 2186, 2189, 2195, 2195, 2200, 2229, 2272, 2320, 2336, 2355, 2374, 2395, 2412, 2434, 2459, 2494, 2504, 2516, 2553, 2581, 2611, 2692, 2720, 2743, 2765, 2783, 2787, 2792, 2795], "Drew": [1, 2, 2, 2, 6, 6, 7, 7, 19, 35, 71, 106, 131, 149, 168, 172, 173, 178, 187, 189, 189, 192, 195, 196, 196, 196, 196, 196, 196, 196, 196, 196, 196, 196, 199, 214, 214, 214, 215, 215, 215, 217, 217, 217, 217, 218, 218, 218, 218, 220, 220, 220, 220, 220, 220, 221, 221, 223, 224, 228, 229, 230, 231, 234, 235, 235, 244, 244, 246, 250, 254, 262, 262, 268, 272, 274, 275, 277, 287, 290, 290, 290, 291, 291, 291, 291, 291, 293, 293, 293, 295, 295, 295, 295, 295, 295, 300, 301, 301, 301, 301, 301, 301, 301, 303, 303, 304, 304, 304, 304, 305, 314, 323, 327, 332, 345, 352, 355, 379, 403, 410, 411, 413, 413, 417, 417, 420, 424, 424, 424, 424, 428, 428, 428, 428, 428, 428, 428, 428, 430, 436, 439, 439, 439, 439, 439, 439, 439, 439, 439, 439, 439, 439, 440, 441, 441, 442, 442, 442, 443, 443, 443, 444, 445, 449, 455, 461, 461, 470, 470, 471, 472, 483, 484, 485, 489, 491, 491, 492, 492, 492, 495, 495, 495, 495, 495, 497, 497, 497, 497, 497, 497, 500, 500, 500, 500, 500, 503, 503, 503, 503, 507, 509, 509, 509, 509, 510, 510, 511, 511, 511, 513, 513, 514, 516, 539, 541, 545, 556, 559, 563, 567, 568, 574, 575, 579, 584, 590, 594, 597, 602, 604, 608, 615, 619, 621, 623, 623, 623], "Ari": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6, 6, 6, 6, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 9, 9, 9, 9, 10, 11, 11, 12, 12, 12, 12, 12, 12, 12, 12, 13, 13, 13, 13, 14, 14, 14, 14, 14]}, "week_over_week_changes": {"Brett": [-73.7, -100.0, 0, 100, -100.0, 100, -93.5, 666.7, 134.8, -48.1, -7.1, -11.5, 147.8, 0.0, -45.6, -64.5, 81.8, 0.0, -50.0, -40.0, 166.7, -6.2, -33.3, -10.0, 22.2, -9.1, -20.0, -12.5, 242.9, -70.8, 71.4, -100.0, 0, 100, 100.0, -95.0, 100.0, 0.0, -50.0, -100.0, 100, -100.0, 100, 0.0, 500.0, -100.0, 100, -100.0, 100, -100.0, 0, 0, 100, 0.0, -75.0, -100.0, 100, -50.0, 400.0, -12.0, 213.6, -31.9, -10.6, -21.4, -27.3, 58.3, -21.1, -10.0, 0.0, -22.2, 181.0, -79.7, 233.3, -17.5, 15.2, -71.1, 236.4, -21.6, -69.0, 44.4, -30.8, -77.8, 50.0, 0.0, 0.0, -33.3, 450.0, -90.9, 100.0, 0.0, -50.0, 0.0, 100.0, 200.0, 83.3, 118.2, -37.5, -100.0, 100, -60.0, -100.0, 100, -100.0, 100, -60.0, 0.0, -100.0, 100, 925.0, -97.6, 3100.0, 12.5, 69.4, -6.6, 24.6, -59.2, -17.2, 83.3, 27.3, -57.1, -25.0, 5.6, 68.4, -37.5, -80.0, 1300.0, -64.3, -5.0, -78.9, 25.0, 220.0, -31.2, 27.3, -21.4, -54.5, -100.0, 100, -18.2, 16.7, 81.0, 47.4, -28.6, -60.0, 50.0, -20.8, 36.8, -26.9, -36.8, -66.7, 150.0, -60.0, 125.0, -22.2, 0.0, 28.6, -100.0, 100, 71.4, -66.7, 150.0, -40.0, 266.7, 50.0, -84.8, 260.0, -22.2, -50.0, 414.3, -47.2, -5.3, 72.2, 51.6, -59.6, -42.1, 54.5, 0.0, 88.2, -71.9, -77.8, 1000.0, -68.2, -28.6, -80.0, -100.0, 100, 550.0, -69.2, -25.0, -66.7, -100.0, 0, 100, -62.5, -100.0, 100, -60.0, 150.0, 80.0, -44.4, 280.0, 31.6, -60.0, -100.0, 100, -66.7, 0.0, -100.0, 100, 50.0, 200.0, 0.0, 22.2, -36.4, 200.0, 452.4, -53.4, 18.5, -56.2, 21.4, 32.4, -8.9, -22.0, 0.0, -31.2, -40.9, -38.5, 300.0, 15.6, -48.6, 252.6, -61.2, 119.2, -64.9, 40.0, -60.7, -36.4, -42.9, -75.0], "Jack": [-64.3, -100.0, 0, 100, -100.0, 100, -94.1, 1900.0, 10.0, 18.2, -42.3, -13.3, 238.5, -29.5, -90.3, 0.0, 166.7, 0.0, -37.5, 220.0, -6.2, -80.0, -100.0, 100, -40.0, -33.3, -100.0, 100, 60.0, -75.0, 300.0, -87.5, -100.0, 0, 100, -100.0, 100, 100.0, -50.0, -100.0, 0, 0, 100, -100.0, 100, -100.0, 0, 0, 100, -100.0, 0, 0, 0, 0, 0, 100, -50.0, -100.0, 100, 75.0, -35.7, -55.6, 325.0, 52.9, 3.8, -81.5, 40.0, -14.3, -33.3, -75.0, 1400.0, -86.7, 800.0, -5.6, -76.5, 0.0, 0.0, 150.0, -60.0, -75.0, 200.0, 100.0, -100.0, 100, 50.0, -100.0, 100, -100.0, 0, 0, 100, -50.0, -100.0, 100, -77.8, -75.0, 0.0, -100.0, 0, 0, 0, 100, -100.0, 100, 0.0, -100.0, 100, 0.0, 400.0, -60.0, 400.0, 40.0, 35.7, -73.7, 580.0, -50.0, 41.2, 195.8, -25.4, -77.4, -25.0, 0.0, 0.0, -44.4, -80.0, 700.0, -50.0, -50.0, -100.0, 0, 100, 0.0, 100.0, 150.0, -100.0, 0, 100, -80.0, 450.0, -9.1, -30.0, 142.9, -41.2, 80.0, -66.7, 16.7, -100.0, 0, 0, 100, -100.0, 100, 100.0, -50.0, 0.0, -100.0, 0, 0, 0, 100, 200.0, 166.7, 87.5, -46.7, -25.0, -33.3, -25.0, 400.0, -66.7, -60.0, 150.0, 160.0, -61.5, -100.0, 100, -50.0, 500.0, -16.7, -80.0, 500.0, -100.0, 0, 0, 0, 100, 200.0, -100.0, 0, 0, 0, 100, -100.0, 100, -100.0, 0, 100, 300.0, -100.0, 0, 100, -100.0, 100, -100.0, 0, 0, 100, -100.0, 100, 0.0, 100.0, -100.0, 100, -60.0, 100.0, 312.5, -75.8, 175.0, -81.8, 125.0, -66.7, 0.0, -33.3, 150.0, 0.0, 80.0, -88.9, 1000.0, -36.4, -42.9, 300.0, 50.0, -62.5, -55.6, 0.0, -75.0, 100.0, 50.0, -66.7], "Yusuf": [0.0, -100.0, 0, 100, -100.0, 100, 0.0, 166.7, -75.0, -100.0, 100, -85.7, 200.0, 433.3, -6.2, -100.0, 100, -80.0, -100.0, 0, 100, -20.0, 0.0, 125.0, -77.8, 0.0, 0.0, 200.0, -83.3, 200.0, -33.3, -50.0, 0.0, 0.0, 400.0, 140.0, -100.0, 100, -100.0, 0, 0, 0, 0, 0, 100, -100.0, 0, 0, 100, -100.0, 0, 0, 0, 0, 0, 0, 100, -100.0, 100, -40.0, 166.7, 137.5, -5.3, -83.3, 166.7, 50.0, -50.0, 150.0, -33.3, 0.0, 100.0, -75.0, 460.0, 14.3, -65.6, -63.6, 25.0, 0.0, 60.0, -75.0, -50.0, 1100.0, -91.7, -100.0, 0, 100, 100.0, -100.0, 0, 0, 100, 50.0, -33.3, 0.0, 0.0, 200.0, 0.0, -83.3, -100.0, 100, -100.0, 100, -100.0, 0, 0, 100, -100.0, 0, 100, -100.0, 100, 250.0, -100.0, 100, 250.0, -92.9, 0.0, 500.0, -100.0, 0, 0, 0, 100, -100.0, 0, 100, 100.0, -100.0, 0, 0, 100, -100.0, 100, 66.7, -100.0, 0, 0, 0, 100, 0.0, 66.7, -100.0, 0, 0, 0, 0, 0, 0, 0, 0, 100, -100.0, 100, -100.0, 100, 0.0, -100.0, 0, 100, -100.0, 0, 100, 100.0, -50.0, -100.0, 100, -100.0, 100, -100.0, 0, 0, 100, -50.0, -100.0, 100, -60.0, 300.0, -87.5, 0.0, -100.0, 0, 0, 0, 100, -100.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100, -100.0, 0, 0, 0, 0, 0, 100, -100.0, 0, 0, 0, 0, 0, 100, -50.0, 100.0, -90.0, 300.0, 100.0, -50.0, 75.0, -85.7, -100.0, 0, 0, 0, 100, -100.0, 100, 400.0, -80.0, -100.0, 100, -33.3, -100.0, 0, 0], "Bamise": [-100.0, 0, 0, 100, -100.0, 100, -100.0, 100, 33.3, 150.0, -50.0, 80.0, 11.1, 60.0, -37.5, -80.0, 250.0, -42.9, 0.0, -100.0, 100, 0.0, -12.5, -85.7, -100.0, 100, 16.7, -71.4, -100.0, 100, 50.0, -100.0, 0, 100, 220.0, -59.4, -92.3, 400.0, -100.0, 0, 100, -100.0, 0, 100, -100.0, 0, 0, 0, 0, 0, 0, 0, 0, 100, -100.0, 0, 100, -100.0, 100, 240.0, -11.8, -13.3, -30.8, 11.1, -50.0, 160.0, -30.8, -44.4, 240.0, -35.3, 0.0, -36.4, 185.7, -10.0, 44.4, -34.6, 17.6, -20.0, -50.0, -12.5, -57.1, 366.7, -100.0, 100, -40.0, 100.0, 233.3, -65.0, -85.7, 600.0, -28.6, -20.0, -50.0, 150.0, 40.0, 42.9, 30.0, -61.5, -100.0, 0, 100, 0.0, -66.7, -100.0, 100, -100.0, 100, 300.0, -50.0, -100.0, 100, 50.0, -42.9, 25.0, 86.7, -67.9, 77.8, -62.5, 250.0, -57.1, -22.2, -57.1, 300.0, -8.3, -36.4, 85.7, -7.7, -83.3, 150.0, -80.0, 600.0, 14.3, -75.0, 250.0, 28.6, -100.0, 100, 80.0, 0.0, 344.4, -45.0, -40.9, -69.2, 175.0, -54.5, 0.0, -20.0, -75.0, -100.0, 100, 100.0, 0.0, 0.0, 50.0, 33.3, -100.0, 100, -83.3, -100.0, 100, -80.0, 100.0, 475.0, -39.1, 71.4, -62.5, 55.6, 92.9, -70.4, 75.0, 50.0, 66.7, -54.3, -81.2, 366.7, -42.9, 87.5, -46.7, -100.0, 100, 100.0, 200.0, -100.0, 100, 150.0, 140.0, -33.3, -100.0, 0, 100, -100.0, 100, 0.0, -100.0, 100, 200.0, -50.0, -100.0, 100, 300.0, -75.0, 100.0, -100.0, 100, 100.0, 0.0, -100.0, 100, -100.0, 100, 200.0, 100.0, -100.0, 100, 566.7, -15.0, 35.3, -52.2, -27.3, 137.5, -26.3, 14.3, -37.5, -40.0, 83.3, 0.0, -63.6, 150.0, 80.0, 83.3, -57.6, -64.3, 160.0, -23.1, -50.0, -20.0, 25.0, -60.0], "Collin": [-75.0, -100.0, 0, 100, -100.0, 100, -100.0, 100, 100.0, 83.3, -36.4, 42.9, 130.0, 13.0, -15.4, -77.3, 140.0, -50.0, 116.7, -23.1, 20.0, -50.0, 16.7, -28.6, -100.0, 100, -100.0, 0, 100, -82.4, 900.0, -100.0, 100, 50.0, 0.0, -66.7, 100.0, 150.0, -100.0, 0, 0, 0, 0, 100, 133.3, -100.0, 0, 0, 100, 0.0, 150.0, -100.0, 0, 100, 100.0, -50.0, 200.0, -100.0, 100, 0.0, -85.7, -100.0, 100, -80.0, 150.0, -40.0, 0.0, 333.3, 92.3, -88.0, 1000.0, -100.0, 100, 125.0, 172.2, -83.7, 125.0, -55.6, -75.0, 150.0, -80.0, -100.0, 0, 100, -66.7, 800.0, -66.7, -100.0, 0, 0, 100, 25.0, -100.0, 100, -90.5, -100.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100, 1150.0, -88.0, 0.0, 33.3, 75.0, -71.4, -100.0, 0, 0, 100, -100.0, 0, 100, -91.7, -100.0, 0, 100, -83.3, -100.0, 0, 0, 0, 100, -100.0, 100, -85.7, 1200.0, -34.6, -88.2, 300.0, -12.5, -28.6, 120.0, 18.2, -84.6, 150.0, -60.0, -100.0, 0, 100, 1500.0, -62.5, -66.7, -50.0, 100.0, -50.0, -100.0, 100, 150.0, 40.0, -71.4, -100.0, 100, -100.0, 0, 0, 100, -66.7, 200.0, -100.0, 100, -100.0, 100, -66.7, -100.0, 100, -89.3, -33.3, 150.0, 40.0, -100.0, 0, 0, 100, 600.0, 0.0, -14.3, -100.0, 0, 0, 100, -100.0, 100, -100.0, 100, -100.0, 100, -100.0, 0, 100, 500.0, -66.7, -100.0, 100, -100.0, 100, -100.0, 100, -37.5, -40.0, -100.0, 100, -100.0, 0, 0, 100, 200.0, -66.7, -100.0, 100, 1100.0, -33.3, -100.0, 100, 133.3, -42.9, -50.0, 550.0, 15.4, 313.3, -90.3, 33.3, 50.0, -25.0, -77.8, -50.0, 200.0, -100.0], "Tyler": [0.0, -100.0, 0, 0, 0, 100, -100.0, 0, 100, 100.0, 0.0, 250.0, -14.3, -16.7, -100.0, 0, 100, 100.0, 50.0, -100.0, 100, -50.0, 0.0, 100.0, 50.0, -100.0, 100, -100.0, 0, 100, -100.0, 0, 0, 0, 100, -100.0, 0, 100, -100.0, 0, 0, 0, 0, 0, 100, -100.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100, -66.7, 200.0, 100.0, 0.0, -50.0, 300.0, -16.7, -20.0, -50.0, 25.0, 80.0, -22.2, -85.7, 1300.0, 0.0, -64.3, 180.0, -57.1, -50.0, -100.0, 0, 0, 0, 0, 0, 0, 100, -100.0, 0, 0, 100, -100.0, 0, 0, 0, 100, -100.0, 0, 0, 0, 0, 0, 100, -100.0, 0, 0, 0, 0, 0, 100, -100.0, 0, 100, 150.0, -80.0, 150.0, -40.0, 33.3, 100.0, 0.0, -62.5, -66.7, 0.0, 300.0, -25.0, -66.7, 0.0, 200.0, 0.0, -33.3, -100.0, 0, 0, 0, 0, 0, 100, -100.0, 0, 100, 200.0, 33.3, -100.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100, -100.0, 0, 100, -100.0, 0, 100, -100.0, 0, 100, 0.0, 0.0, -100.0, 0, 100, 700.0, -50.0, 50.0, 16.7, 42.9, -50.0, -100.0, 100, 50.0, -66.7, 300.0, -100.0, 100, -50.0, -100.0, 0, 0, 100, -100.0, 0, 0, 0, 0, 0, 100, -100.0, 0, 0, 0, 100, -100.0, 0, 100, -100.0, 0, 0, 0, 0, 100, -100.0, 100, -100.0, 0, 0, 0, 100, 0.0, 400.0, -40.0, 166.7, -50.0, -25.0, 200.0, -77.8, 150.0, 40.0, 28.6, -100.0, 100, -100.0, 100, -50.0, 100.0, -50.0, 0.0, -100.0, 0, 0, 0, 0, 0], "Ryan": [-66.7, -100.0, 0, 100, -100.0, 100, -85.7, 2200.0, -39.1, -57.1, -50.0, -33.3, 650.0, -26.7, -72.7, 0.0, 0.0, -100.0, 100, -100.0, 100, -62.5, 66.7, 280.0, -100.0, 100, -100.0, 100, 100.0, 300.0, -12.5, -100.0, 100, 1100.0, 208.3, -81.1, -57.1, 266.7, -90.9, 0.0, -100.0, 0, 0, 100, 50.0, -100.0, 100, -100.0, 100, -100.0, 0, 0, 0, 100, -100.0, 0, 100, -80.0, 900.0, 40.0, 14.3, 6.2, 47.1, -72.0, 14.3, -50.0, 75.0, 0.0, 14.3, 100.0, -43.8, 0.0, 155.6, 26.1, -51.7, -42.9, 187.5, -47.8, -58.3, 60.0, -37.5, 20.0, -33.3, -75.0, 300.0, -25.0, 233.3, -60.0, -100.0, 100, -100.0, 0, 0, 100, 75.0, 85.7, 38.5, -83.3, -66.7, 400.0, -20.0, -100.0, 0, 100, 14.3, -100.0, 0, 0, 100, -90.9, 1300.0, 157.1, 5.6, -10.5, -32.4, -21.7, -11.1, 0.0, 81.2, -10.3, -38.5, 37.5, 45.5, -46.9, -58.8, 228.6, -43.5, -46.2, -57.1, -66.7, 300.0, -50.0, 400.0, -20.0, -25.0, -50.0, 366.7, -7.1, -46.2, 228.6, -65.2, -62.5, 33.3, 75.0, -42.9, 150.0, -90.0, 400.0, -100.0, 100, -100.0, 100, -100.0, 0, 100, 50.0, -100.0, 0, 0, 100, 200.0, 133.3, 85.7, -7.7, 0.0, 8.3, -69.2, 300.0, -43.8, 0.0, 55.6, -71.4, -25.0, -66.7, 400.0, 40.0, 114.3, -60.0, -100.0, 100, -33.3, 50.0, -100.0, 100, 100.0, 200.0, 0.0, -100.0, 0, 0, 100, -100.0, 100, -100.0, 0, 0, 0, 0, 0, 100, 0.0, 100.0, -100.0, 0, 100, 0.0, -100.0, 100, 0.0, -100.0, 100, -100.0, 0, 100, 171.4, -57.9, 0.0, -75.0, 200.0, 0.0, 150.0, -46.7, -87.5, -100.0, 0, 100, 300.0, 175.0, -45.5, 316.7, -40.0, 20.0, -61.1, -28.6, -80.0, 700.0, -87.5, -100.0], "Tommy": [-68.8, -100.0, 0, 100, -100.0, 100, -85.7, 650.0, 85.0, -23.4, -3.5, -40.2, 216.3, -51.6, -17.3, -51.6, 43.3, 79.1, -67.5, -4.0, 33.3, 3.1, -66.7, 0.0, 36.4, 113.3, -15.6, -22.2, -85.7, 400.0, 33.3, -35.0, -76.9, 566.7, 460.0, -90.2, -54.5, 340.0, -95.5, 200.0, 100.0, -100.0, 100, 25.0, 140.0, -100.0, 100, -100.0, 100, -75.0, -100.0, 0, 100, 0.0, 50.0, -100.0, 100, -28.6, 820.0, 63.0, 6.7, -36.2, 103.9, -49.0, 67.9, -16.9, -39.2, 24.4, 21.4, -19.1, 120.0, -65.3, 245.2, -22.8, -8.9, -69.6, 287.1, -18.3, -56.1, -81.4, -37.5, 760.0, -86.0, 16.7, 257.1, -52.0, 400.0, -90.0, -66.7, 50.0, 100.0, -83.3, 200.0, 33.3, 300.0, 193.8, -31.9, -75.0, -62.5, 233.3, -70.0, -66.7, 100.0, 550.0, -84.6, -50.0, -100.0, 100, 933.3, -90.3, 1700.0, 87.0, 31.7, -18.8, 18.5, -65.6, 18.2, 171.2, -25.5, -59.0, -30.2, 13.3, -14.7, 3.4, -33.3, 165.0, -58.5, -9.1, -80.0, -50.0, 1450.0, -58.1, 7.7, 21.4, -29.4, -75.0, 733.3, -4.0, 87.5, 8.9, 40.8, -47.8, -27.8, 19.2, -25.8, 21.7, -28.6, -20.0, -62.5, 33.3, -37.5, 40.0, -57.1, 66.7, 80.0, -66.7, 233.3, 100.0, -60.0, 62.5, -53.8, 150.0, 120.0, -15.2, 42.9, -47.5, -23.8, 281.2, -52.5, 27.6, 8.1, 42.5, -47.4, -76.7, 285.7, -44.4, 100.0, -40.0, -100.0, 100, 100.0, 100.0, -100.0, 100, 233.3, 10.0, -27.3, -50.0, -25.0, 0.0, -33.3, 0.0, 250.0, -100.0, 0, 100, 100.0, -50.0, 0.0, 900.0, 30.0, -53.8, -100.0, 0, 100, 0.0, -100.0, 100, -50.0, 0.0, -66.7, 1100.0, -75.0, 300.0, 691.7, -82.1, 152.9, -60.5, 17.6, 90.0, -42.1, 9.1, -8.3, -4.5, 33.3, -75.0, 385.7, -20.6, -22.2, 133.3, -10.2, -90.9, 125.0, 11.1, -10.0, -22.2, 28.6, -66.7], "Sam": [-100.0, 0, 0, 100, -100.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100, 0.0, -100.0, 100, -100.0, 0, 100, -100.0, 0, 100, -100.0, 0, 100, -100.0, 0, 100, -100.0, 100, -100.0, 0, 0, 0, 0, 0, 0, 0, 100, 0.0, -100.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100, -50.0, -100.0, 0, 0, 100, -100.0, 100, 100.0, -100.0, 0, 100, 200.0, -100.0, 0, 100, 0.0, 200.0, -100.0, 100, 33.3, -100.0, 100, 0.0, -100.0, 0, 0, 0, 0, 0, 100, -33.3, -100.0, 0, 0, 100, 100.0, -100.0, 0, 100, 50.0, -100.0, 100, -100.0, 0, 0, 0, 0, 100, -100.0, 0, 0, 0, 0, 100, -50.0, 0.0, -100.0, 100, -30.0, -57.1, 100.0, -50.0, -66.7, 500.0, 83.3, -63.6, 75.0, 114.3, -100.0, 0, 0, 100, 700.0, -100.0, 0, 0, 0, 0, 0, 0, 0, 0, 100, -100.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100, -100.0, 0, 0, 100, -100.0, 100, 100.0, 700.0, -68.8, 20.0, 150.0, -80.0, 433.3, -87.5, 300.0, 112.5, -58.8, -14.3, 66.7, 50.0, -66.7, 0.0, -40.0, 200.0, 122.2, 45.0, -44.8, 75.0, -64.3, 0.0, -20.0, -100.0, 0, 100], "Davis": [-88.9, -100.0, 0, 100, -100.0, 100, -50.0, 50.0, 650.0, -31.1, -12.9, -77.8, 550.0, -7.7, -75.0, -33.3, 200.0, -88.9, -50.0, 1200.0, -30.8, -22.2, -85.7, 0.0, 200.0, 233.3, -60.0, -25.0, 433.3, -87.5, 750.0, -94.1, 0.0, 1000.0, 81.8, -95.0, 100.0, 250.0, -57.1, -100.0, 0, 0, 0, 0, 100, -100.0, 0, 0, 100, -100.0, 100, -100.0, 0, 0, 0, 0, 100, -100.0, 100, -22.9, -25.9, -25.0, -6.7, 57.1, 109.1, -47.8, 16.7, -28.6, 115.0, -39.5, 46.2, -68.4, 275.0, 42.2, -70.3, -89.5, 1500.0, 25.0, -67.5, 23.1, -87.5, 200.0, -83.3, -100.0, 100, 100.0, 266.7, -68.2, -71.4, 350.0, -44.4, -60.0, 0.0, 900.0, 30.0, 3.8, -59.3, -81.8, 0.0, 200.0, -100.0, 100, -100.0, 100, -53.3, -42.9, -100.0, 0, 100, -95.2, 3300.0, 150.0, -18.8, 13.0, 10.3, -80.2, -41.2, 440.0, 16.7, -60.3, -16.0, -9.5, 136.8, -80.0, 33.3, 308.3, -83.7, 187.5, -82.6, 0.0, 250.0, -42.9, 75.0, 0.0, -42.9, -12.5, 428.6, -62.2, 64.3, 73.9, 62.5, -36.9, -41.5, 4.2, -36.0, 25.0, -35.0, -23.1, -70.0, 33.3, 0.0, -25.0, 100.0, -100.0, 100, -100.0, 100, -40.0, 133.3, 157.1, -33.3, -16.7, 430.0, -81.1, 240.0, -38.2, -66.7, 342.9, 12.9, -51.4, 282.4, -15.4, -90.9, -20.0, 175.0, -63.6, 275.0, 40.0, -76.2, 80.0, -66.7, 0.0, -100.0, 100, 900.0, 10.0, -63.6, -50.0, 50.0, -33.3, -100.0, 100, 0.0, -100.0, 100, -100.0, 100, -100.0, 0, 100, 25.0, -80.0, -100.0, 100, -66.7, 0.0, -100.0, 100, -40.0, 33.3, -75.0, 500.0, -83.3, 400.0, 240.0, -17.6, -14.3, -58.3, 200.0, -26.7, 0.0, 18.2, 84.6, -70.8, 57.1, -63.6, 350.0, 22.2, -31.8, -13.3, 123.1, -37.9, -77.8, -25.0, 33.3, 0.0, 100.0, -50.0], "Andrew": [-87.5, -100.0, 0, 100, -100.0, 100, -100.0, 100, -23.1, -20.0, -37.5, -20.0, 400.0, -30.0, -42.9, -87.5, 300.0, -25.0, -33.3, 150.0, 120.0, -27.3, -100.0, 0, 100, 50.0, -77.8, 0.0, 150.0, 120.0, 0.0, -54.5, -20.0, -100.0, 100, -95.3, -50.0, 700.0, -50.0, -100.0, 100, -100.0, 0, 100, -75.0, -100.0, 0, 0, 100, 100.0, 400.0, -100.0, 100, 300.0, -75.0, 0.0, -100.0, 0, 100, 260.0, -50.0, -33.3, -50.0, 200.0, -33.3, -50.0, -66.7, 600.0, 42.9, -70.0, 233.3, -70.0, 400.0, 93.3, 48.3, -14.0, 10.8, -29.3, -37.9, -72.2, -60.0, 500.0, -100.0, 100, 366.7, -78.6, 533.3, -94.7, -100.0, 100, -100.0, 100, -100.0, 100, -40.0, 500.0, 0.0, -88.9, 0.0, 200.0, -66.7, 50.0, -100.0, 100, -44.4, -40.0, -100.0, 0, 100, -87.5, 1150.0, 0.0, 12.0, 17.9, -12.1, -55.2, 7.7, 64.3, 8.7, -80.0, 80.0, 11.1, 250.0, -74.3, 244.4, 16.1, -19.4, -37.9, -61.1, -71.4, 1050.0, -43.5, -23.1, 50.0, 0.0, -60.0, 400.0, -20.0, -16.7, 55.0, 0.0, 90.3, -62.7, 40.9, -38.7, -5.3, -38.9, 18.2, -84.6, 600.0, -64.3, 80.0, -11.1, -25.0, 50.0, -77.8, 500.0, -25.0, -44.4, 80.0, -44.4, 220.0, 150.0, -32.5, 7.4, -31.0, -50.0, 320.0, -59.5, 47.1, 64.0, -26.8, -20.0, -58.3, 0.0, 100.0, -15.0, 11.8, -100.0, 100, -94.1, 900.0, -100.0, 100, -25.0, 333.3, -23.1, -60.0, -100.0, 100, 200.0, 133.3, 14.3, -100.0, 100, -25.0, 66.7, 0.0, -80.0, 1600.0, -64.7, 66.7, -100.0, 100, -100.0, 0, 0, 100, -80.0, 300.0, -62.5, 100.0, -100.0, 100, 480.0, 48.3, 11.6, -66.7, 18.8, 0.0, 10.5, -19.0, 29.4, 13.6, 40.0, -71.4, 20.0, 208.3, -24.3, 7.1, 170.0, -65.4, -17.9, -4.3, -18.2, -77.8, 25.0, -40.0], "Drew": [0.0, -100.0, 0, 100, -100.0, 100, -100.0, 100, 33.3, 125.0, -2.8, -28.6, -28.0, 5.6, -78.9, -75.0, 400.0, 80.0, -77.8, -100.0, 100, 0.0, -66.7, -100.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100, 400.0, -100.0, 0, 100, -100.0, 0, 100, -100.0, 0, 0, 100, -100.0, 0, 0, 100, -100.0, 0, 0, 0, 0, 100, -100.0, 100, -50.0, 300.0, -75.0, 0.0, 0.0, 200.0, -66.7, -100.0, 100, -100.0, 100, 100.0, 0.0, 100.0, -100.0, 100, -33.3, -50.0, -50.0, 100.0, 400.0, -70.0, -100.0, 0, 100, -100.0, 0, 0, 0, 100, -100.0, 0, 100, -100.0, 0, 0, 0, 0, 100, -80.0, -100.0, 0, 0, 0, 0, 0, 100, -100.0, 100, -100.0, 0, 0, 100, 800.0, 0.0, -55.6, 25.0, 160.0, -46.2, -57.1, 700.0, 0.0, -70.8, -85.7, 100.0, -100.0, 100, -100.0, 100, 33.3, -100.0, 0, 0, 100, -100.0, 0, 0, 0, 0, 0, 0, 100, 200.0, -50.0, -100.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100, 0.0, -100.0, 100, -100.0, 0, 100, -100.0, 0, 100, 0.0, 300.0, 50.0, 0.0, -100.0, 100, -100.0, 100, 0.0, 1000.0, -90.9, 0.0, 300.0, -50.0, -100.0, 100, -100.0, 0, 100, -100.0, 0, 0, 0, 100, -100.0, 0, 0, 0, 0, 100, -100.0, 0, 0, 0, 100, -100.0, 0, 0, 100, -50.0, -100.0, 0, 0, 100, -100.0, 100, -100.0, 0, 100, -100.0, 100, 100.0, 1050.0, -91.3, 100.0, 175.0, -72.7, 33.3, 0.0, -75.0, 500.0, -83.3, 300.0, 25.0, 20.0, -33.3, -25.0, 66.7, -60.0, 100.0, 75.0, -42.9, -50.0, 0.0, -100.0, 0], "Ari": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100, -100.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100, -100.0, 100, -100.0, 100, -100.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100, -100.0, 0, 0, 0, 0, 0, 0, 0, 100, -100.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100, -100.0, 0, 0, 100, 0.0, -100.0, 100, -100.0, 0, 0, 0, 0, 0, 0, 100, -100.0, 0, 0, 100, -100.0, 0, 0, 0]}};
+            const userColors = [
+                '#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', '#9966FF',
+                '#FF9F40', '#E84393', '#00CEC9', '#7BC225', '#FD79A8',
+                '#6C5CE7', '#00B894', '#FDCB6E'
+            ];
+
+            let currentChartType = 'weekly';
+            let trendsChart = null;
+            let activeUsers = new Set(Object.keys(trendsData.users));
+
+            function createUserFilters() {
+                const container = document.getElementById('user-filters');
+                const users = Object.keys(trendsData.users);
+                users.forEach((user, idx) => {
+                    const btn = document.createElement('button');
+                    btn.className = 'filter-btn active';
+                    btn.style.borderLeft = `3px solid ${userColors[idx % userColors.length]}`;
+                    btn.textContent = user;
+                    btn.onclick = () => toggleUser(user, btn);
+                    container.appendChild(btn);
+                });
+            }
+
+            function toggleUser(user, btn) {
+                if (activeUsers.has(user)) {
+                    activeUsers.delete(user);
+                    btn.classList.remove('active');
+                } else {
+                    activeUsers.add(user);
+                    btn.classList.add('active');
+                }
+                createTrendsChart(currentChartType);
+            }
+
+            function toggleAllUsers() {
+                const users = Object.keys(trendsData.users);
+                const allActive = users.every(u => activeUsers.has(u));
+                const btns = document.querySelectorAll('#user-filters .filter-btn');
+
+                if (allActive) {
+                    activeUsers.clear();
+                    btns.forEach(b => b.classList.remove('active'));
+                } else {
+                    users.forEach(u => activeUsers.add(u));
+                    btns.forEach(b => b.classList.add('active'));
+                }
+                createTrendsChart(currentChartType);
+            }
+
+            function createTrendsChart(type) {
+                const ctx = document.getElementById('trendsChart').getContext('2d');
+                if (trendsChart) trendsChart.destroy();
+
+                const datasets = [];
+                const users = Object.keys(type === 'weekly' ? trendsData.users : trendsData.cumulative);
+
+                users.forEach((user, idx) => {
+                    if (!activeUsers.has(user)) return;
+                    const data = type === 'weekly' ? trendsData.users[user] : trendsData.cumulative[user];
+                    datasets.push({
+                        label: user,
+                        data: data,
+                        borderColor: userColors[idx % userColors.length],
+                        backgroundColor: userColors[idx % userColors.length] + '20',
+                        tension: 0.3,
+                        fill: false,
+                        pointRadius: 2,
+                        borderWidth: 2
+                    });
+                });
+
+                const labels = trendsData.weeks.map(w => {
+                    const d = new Date(w);
+                    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+                });
+
+                trendsChart = new Chart(ctx, {
+                    type: 'line',
+                    data: { labels: labels, datasets: datasets },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: { intersect: false, mode: 'index' },
+                        plugins: {
+                            legend: { display: false },
+                            title: {
+                                display: true,
+                                text: type === 'weekly' ? 'Messages Per Week' : 'Cumulative Messages',
+                                color: '#fff',
+                                font: { size: 14 }
+                            }
+                        },
+                        scales: {
+                            x: { ticks: { color: '#fff', font: { size: 10 }, maxRotation: 45 }, grid: { color: 'rgba(255,255,255,0.1)' } },
+                            y: { ticks: { color: '#fff', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.1)' }, beginAtZero: true }
+                        }
+                    }
+                });
+            }
+
+            function toggleChartType(type) {
+                currentChartType = type;
+                document.getElementById('btn-weekly').classList.toggle('active', type === 'weekly');
+                document.getElementById('btn-cumulative').classList.toggle('active', type === 'cumulative');
+                createTrendsChart(type);
+            }
+
+            document.addEventListener('DOMContentLoaded', () => {
+                createUserFilters();
+                createTrendsChart('weekly');
+            });
+        </script>
+        
+
+        <!-- When We Chat - Filterable Heatmap -->
+        
+        <div class="section heatmap-section">
+            <h2 class="section-title">When We Chat</h2>
+            <div class="card" style="padding: 16px; overflow-x: auto;">
+                <div style="text-align: center; margin-bottom: 12px;">
+                    <select id="heatmap-user-select" class="filter-select" onchange="updateHeatmap()">
+                        <option value="combined">Everyone</option>
+                        
+                        <option value="Andrew">Andrew</option>
+                        
+                        <option value="Ari">Ari</option>
+                        
+                        <option value="Bamise">Bamise</option>
+                        
+                        <option value="Brett">Brett</option>
+                        
+                        <option value="Collin">Collin</option>
+                        
+                        <option value="Davis">Davis</option>
+                        
+                        <option value="Drew">Drew</option>
+                        
+                        <option value="Jack">Jack</option>
+                        
+                        <option value="Ryan">Ryan</option>
+                        
+                        <option value="Sam">Sam</option>
+                        
+                        <option value="Tommy">Tommy</option>
+                        
+                        <option value="Tyler">Tyler</option>
+                        
+                        <option value="Yusuf">Yusuf</option>
+                        
+                    </select>
+                </div>
+                <div id="heatmap-container" style="min-width: 600px;"></div>
+            </div>
+        </div>
+        <style>
+            .heatmap-grid {
+                display: grid;
+                grid-template-columns: 60px repeat(24, 1fr);
+                gap: 2px;
+                font-size: 0.7rem;
+            }
+            .heatmap-cell {
+                aspect-ratio: 1;
+                border-radius: 3px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 0.6rem;
+                color: rgba(255,255,255,0.8);
+            }
+            .heatmap-label { display: flex; align-items: center; font-size: 0.72rem; padding-right: 8px; }
+            .heatmap-hour { text-align: center; font-size: 0.65rem; opacity: 0.7; padding: 2px 0; }
+        </style>
+        <script>
+            const heatmapData = {"combined": [[4, 0, 0, 0, 0, 0, 0, 2, 0, 2, 1, 12, 3, 0, 1, 39, 3, 9, 13, 29, 34, 99, 90, 92], [1, 0, 0, 0, 0, 0, 0, 5, 29, 29, 17, 25, 44, 25, 118, 73, 34, 26, 12, 1, 3, 8, 5, 2], [5, 0, 0, 0, 0, 0, 0, 0, 15, 25, 91, 51, 40, 75, 20, 3, 18, 24, 10, 16, 16, 31, 25, 18], [4, 2, 1, 0, 0, 0, 0, 3, 8, 20, 20, 30, 17, 60, 24, 7, 24, 30, 24, 36, 59, 43, 46, 22], [3, 0, 0, 0, 0, 0, 0, 0, 9, 20, 5, 36, 136, 61, 21, 0, 26, 20, 6, 41, 17, 39, 20, 33], [1, 0, 0, 0, 2, 0, 0, 0, 0, 2, 22, 86, 38, 20, 30, 5, 50, 38, 54, 25, 33, 18, 10, 2], [2, 3, 0, 0, 6, 1, 0, 0, 0, 14, 22, 39, 57, 83, 105, 67, 119, 98, 80, 113, 16, 37, 19, 36]], "per_user": {"Andrew": [[0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 4, 0, 0, 0, 0, 0, 0, 2, 7, 3, 15, 0, 11], [0, 0, 0, 0, 0, 0, 0, 2, 4, 6, 1, 1, 3, 4, 8, 7, 7, 1, 4, 0, 3, 0, 1, 0], [3, 0, 0, 0, 0, 0, 0, 0, 2, 6, 8, 21, 3, 6, 3, 1, 3, 0, 1, 2, 5, 5, 0, 2], [0, 0, 0, 0, 0, 0, 0, 1, 4, 5, 5, 3, 4, 10, 2, 3, 6, 1, 3, 8, 9, 18, 9, 5], [0, 0, 0, 0, 0, 0, 0, 0, 3, 2, 1, 5, 12, 15, 9, 0, 7, 5, 3, 14, 8, 16, 6, 18], [1, 0, 0, 0, 2, 0, 0, 0, 0, 0, 4, 6, 6, 4, 0, 0, 10, 9, 20, 3, 9, 5, 1, 0], [0, 0, 0, 0, 3, 0, 0, 0, 0, 2, 2, 12, 10, 16, 14, 11, 7, 13, 9, 16, 2, 9, 5, 5]], "Tommy": [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 3, 0, 1, 1, 7, 5, 14, 18, 15], [0, 0, 0, 0, 0, 0, 0, 0, 13, 5, 2, 9, 11, 1, 35, 19, 5, 0, 3, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 2, 7, 23, 5, 5, 17, 3, 0, 2, 6, 2, 4, 2, 4, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 2, 4, 7, 11, 4, 11, 4, 1, 3, 4, 8, 6, 6, 1, 5, 2], [0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 0, 2, 21, 2, 2, 0, 6, 3, 1, 5, 0, 3, 0, 2], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 3, 22, 9, 4, 6, 1, 6, 5, 8, 3, 6, 1, 2, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 2, 3, 11, 13, 22, 13, 14, 17, 18, 12, 2, 2, 4, 3]], "Brett": [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 13, 1, 4, 2, 0, 8, 23, 26, 25], [0, 0, 0, 0, 0, 0, 0, 0, 2, 5, 7, 11, 4, 4, 30, 12, 3, 7, 0, 0, 0, 3, 3, 0], [0, 0, 0, 0, 0, 0, 0, 0, 4, 4, 30, 8, 15, 17, 2, 0, 6, 8, 2, 2, 1, 2, 3, 4], [1, 0, 0, 0, 0, 0, 0, 0, 0, 4, 2, 6, 0, 11, 1, 0, 5, 5, 3, 1, 19, 8, 11, 3], [0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 3, 6, 36, 22, 7, 0, 5, 1, 1, 7, 1, 12, 4, 4], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 27, 7, 6, 7, 0, 7, 9, 12, 8, 4, 0, 4, 0], [0, 0, 0, 0, 3, 0, 0, 0, 0, 6, 7, 12, 10, 18, 30, 16, 38, 33, 11, 29, 5, 6, 2, 7]], "Sam": [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 9, 0, 0, 3, 5, 0, 7, 2, 5], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6, 2, 4, 6, 3, 8, 3, 0, 0, 0, 0, 2], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 7, 2, 2, 3, 1, 3, 4, 7, 5, 2], [1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 11, 3, 0, 1, 8, 3, 9, 3, 3, 7, 4], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 13, 4, 8, 0, 0, 0, 6, 0, 4, 0, 1, 4, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 2, 0, 5, 1, 7, 0, 3, 1, 1, 2, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 1, 6, 7, 6, 7, 1, 4, 1, 1]], "Jack": [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 1, 0, 1, 0, 4, 0], [0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 1, 1, 5, 3, 11, 8, 4, 2, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 10, 3, 8, 11, 0, 0, 0, 3, 2, 0, 0, 0, 1, 1], [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 3, 1, 2, 0, 1, 1, 1, 4, 2, 1, 3, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 6, 4, 2, 0, 0, 2, 0, 0, 5, 1, 1, 4, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 9, 3, 2, 0, 1, 10, 2, 2, 1, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 3, 4, 5, 3, 2, 4, 2, 1, 4, 3, 0, 0, 1]], "Bamise": [[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 2, 3, 6, 3, 2, 14], [0, 0, 0, 0, 0, 0, 0, 1, 6, 4, 1, 2, 6, 4, 5, 6, 1, 2, 0, 0, 0, 1, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 3, 5, 5, 6, 0, 2, 0, 0, 3, 0, 0, 0, 0, 2, 6, 2], [1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 1, 3, 3, 1, 2, 2, 0, 3, 4, 4, 4, 1], [1, 0, 0, 0, 0, 0, 0, 0, 2, 2, 0, 0, 5, 2, 0, 0, 0, 1, 1, 1, 2, 3, 0, 4], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 3, 1, 0, 0, 3, 5, 6, 5, 3, 2, 1, 0], [1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 2, 8, 14, 10, 6, 18, 8, 7, 11, 1, 5, 1, 6]], "Davis": [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 0, 2, 5, 3, 8, 11, 6], [0, 0, 0, 0, 0, 0, 0, 0, 0, 8, 3, 0, 3, 3, 6, 4, 0, 1, 1, 1, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1, 5, 4, 0, 1, 2, 2, 1, 1, 5, 6, 1], [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 3, 1, 1, 6, 5, 0, 3, 0, 1, 2, 10, 1, 3, 5], [0, 0, 0, 0, 0, 0, 0, 0, 1, 3, 0, 4, 8, 2, 1, 0, 4, 0, 0, 5, 1, 2, 2, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 12, 3, 0, 3, 1, 2, 2, 1, 1, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 11, 5, 9, 8, 10, 7, 15, 12, 2, 4, 1, 3]], "Tyler": [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 1, 0, 0, 3, 3, 3, 2], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 2, 1, 8, 2, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 2, 0, 0, 0, 1, 0, 0, 1, 1, 0], [0, 0, 0, 0, 0, 0, 0, 0, 2, 1, 0, 0, 1, 2, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 3, 10, 0, 1, 0, 1]], "Drew": [[0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 2, 0, 2, 3, 0], [0, 0, 0, 0, 0, 0, 0, 2, 2, 0, 0, 0, 2, 2, 4, 5, 1, 0, 0, 0, 0, 1, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 4, 2, 11, 2, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1], [0, 0, 0, 0, 0, 0, 0, 2, 0, 1, 0, 3, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1, 1, 2, 0, 2, 0, 1, 1, 1, 0, 1, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 5, 5, 8, 4, 4, 4, 0, 1, 1, 0]], "Ryan": [[3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 1, 0, 3, 0, 0, 2, 1, 11, 11], [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 3, 2, 13, 1, 0, 3, 1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1, 1, 2, 1, 0, 1, 1, 0, 2, 0, 5, 2, 2], [1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 3, 5, 0, 1, 3, 6, 2, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 2, 6, 2, 0, 2, 2, 0, 0, 2, 0, 0, 3], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 3, 1, 2, 4, 1, 1, 2, 0, 0, 0], [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 4, 4, 3, 3, 4, 2, 4, 1, 3, 3, 0, 1, 2, 5]], "Yusuf": [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 8, 9, 3], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 4, 2, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 2, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 4, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 3, 0, 0, 0, 0, 0, 0, 1, 1, 0], [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 2, 1, 1, 1, 0, 2, 1, 4]], "Ari": [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0]], "Collin": [[0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 2, 0, 0, 0, 0, 0, 14, 1, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 0], [2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 13, 0, 0, 0, 0, 0, 0, 2, 0, 0, 3], [0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 2, 2, 0, 1, 2, 0, 0, 4, 2, 2, 0, 1, 0], [2, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 41, 0, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 2, 0, 0, 0, 2, 0, 1, 7, 7, 0, 1], [0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 6, 0, 0, 8, 5, 2, 3, 0, 2, 1, 0]]}, "users": ["Andrew", "Ari", "Bamise", "Brett", "Collin", "Davis", "Drew", "Jack", "Ryan", "Sam", "Tommy", "Tyler", "Yusuf"]};
+            const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+            function getHeatColor(value, max) {
+                if (value === 0) return 'rgba(255,255,255,0.05)';
+                const intensity = Math.min(value / max, 1);
+                if (intensity < 0.33) return `rgba(100, 150, 255, ${0.3 + intensity * 1.5})`;
+                if (intensity < 0.66) return `rgba(255, 200, 100, ${0.4 + intensity * 0.8})`;
+                return `rgba(255, 100, 100, ${0.5 + intensity * 0.5})`;
+            }
+
+            function renderHeatmap(data) {
+                const container = document.getElementById('heatmap-container');
+                if (!container) return;
+
+                let maxVal = 0;
+                data.forEach(row => row.forEach(v => { if (v > maxVal) maxVal = v; }));
+                if (maxVal === 0) maxVal = 1;
+
+                let html = '<div class="heatmap-grid"><div></div>';
+                for (let h = 0; h < 24; h++) html += `<div class="heatmap-hour">${h}</div>`;
+
+                days.forEach((day, dayIdx) => {
+                    html += `<div class="heatmap-label">${day}</div>`;
+                    for (let h = 0; h < 24; h++) {
+                        const val = data[dayIdx][h];
+                        const color = getHeatColor(val, maxVal);
+                        html += `<div class="heatmap-cell" style="background:${color}" title="${day} ${h}:00 - ${val} messages">${val > 0 ? val : ''}</div>`;
+                    }
+                });
+                html += '</div>';
+                container.innerHTML = html;
+            }
+
+            function updateHeatmap() {
+                const select = document.getElementById('heatmap-user-select');
+                const selectedUser = select.value;
+                if (selectedUser === 'combined') {
+                    renderHeatmap(heatmapData.combined);
+                } else {
+                    renderHeatmap(heatmapData.per_user[selectedUser] || heatmapData.combined);
+                }
+            }
+
+            document.addEventListener('DOMContentLoaded', () => renderHeatmap(heatmapData.combined));
+        </script>
+        
+
+    </div>
+</body>
+</html>
